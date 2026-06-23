@@ -1,0 +1,41 @@
+import { NextResponse } from "next/server";
+import { getAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth";
+
+export const dynamic = "force-dynamic";
+
+const ZERO_UUID = "00000000-0000-0000-0000-000000000000";
+
+/** Reset back to the lobby, keeping registered players. */
+export async function POST(request: Request) {
+  const admin = await requireAdmin(request);
+  if (!admin) {
+    return NextResponse.json({ error: "Not authorized." }, { status: 403 });
+  }
+
+  const sb = getAdminClient();
+
+  await sb
+    .from("players")
+    .update({ room_id: null, is_leader: false, leader_team: null })
+    .neq("id", ZERO_UUID);
+  await sb
+    .from("player_secrets")
+    .update({ team: null, role: "none", spy_fake_color: null })
+    .neq("player_id", ZERO_UUID);
+  await sb.from("escort_attachments").delete().neq("escort_player_id", ZERO_UUID);
+  await sb.from("room_state").update({ disrupted: false }).in("room_id", [1, 2]);
+  await sb
+    .from("game_state")
+    .update({
+      status: "lobby",
+      current_round: 0,
+      winner: null,
+      revealed: false,
+      round_started_at: null,
+      round_ends_at: null,
+    })
+    .eq("id", 1);
+
+  return NextResponse.json({ ok: true });
+}

@@ -1,0 +1,130 @@
+# President & Bomber
+
+A mobile-first web app to run the live **President & Bomber** team game: hidden
+roles, bluffing, room shuffles over timed rounds, and a dramatic winner reveal.
+
+Built with **Next.js (App Router) + TypeScript + Tailwind CSS** and **Supabase**
+(Postgres + Realtime). Designed to run entirely on free tiers (Vercel Hobby +
+Supabase Free) and comfortably handle ~30–60 players.
+
+---
+
+## How the game works
+
+- Two teams: **Red** (has the **Bomber**) and **Blue** (has the **President**).
+- Extra roles per team: **Spy, Escort, Analyst, Disruptor** (and many players
+  have no special role).
+- Players are split across **2 rooms**. Each round (default 3 × 10 min) they
+  talk, bluff, and use abilities. Between rounds the **host** moves "hostages"
+  between rooms (room leaders only advise; they have no app powers).
+- **Abilities**
+  - **Spy** – choose a fake color that Analysts will see instead of the truth.
+  - **Analyst** – reveal the true team color of a player **in their room** (a Spy
+    shows their chosen fake color).
+  - **Escort** – attach to a player to protect them. A **Red** escort cannot
+    attach to the President; a **Blue** escort cannot attach to the Bomber.
+  - **Disruptor** – disable every ability in their room for the rest of the
+    round (reverts next round).
+- **Win conditions** (evaluated at End Game):
+  - President & Bomber in **different rooms** → **Blue wins**.
+  - Same room, President escorted & Bomber not → **Blue wins**.
+  - Same room, otherwise (incl. both escorted) → **Red wins**.
+
+## Architecture / security
+
+Secrecy is essential, so **secret data never reaches the browser directly**:
+
+- Secret tables (`player_secrets`, `player_auth`, `escort_attachments`,
+  `settings`) have **RLS with no client policies** — they are only accessed by
+  the server via the Supabase **service-role key** inside `app/api/*` route
+  handlers that enforce all game rules.
+- Public tables (`players` (names/room only), `game_state`, `room_state`) are
+  readable by clients and published to **Supabase Realtime** so the UI updates
+  promptly. The browser uses realtime only as a "something changed, refetch"
+  signal.
+- Identity is a random **session token** stored in `localStorage`. Host access
+  is granted to emails listed in `ADMIN_EMAILS`.
+
+---
+
+## Setup
+
+### 1. Prerequisites
+- Node.js 20+ (this project was built with Node 24).
+- A free [Supabase](https://supabase.com) project.
+
+### 2. Create the database
+In the Supabase dashboard → **SQL Editor**, paste and run
+[`supabase/schema.sql`](supabase/schema.sql). It creates all tables, seeds the
+singleton rows, sets up RLS, and enables realtime.
+
+### 3. Configure environment
+Copy `.env.example` to `.env.local` and fill in (Supabase → Project Settings →
+API):
+
+```
+NEXT_PUBLIC_SUPABASE_URL=https://YOUR-PROJECT.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR_ANON_KEY
+SUPABASE_SERVICE_ROLE_KEY=YOUR_SERVICE_ROLE_KEY    # keep secret!
+ADMIN_EMAILS=host1@nokia.com,host2@nokia.com
+```
+
+### 4. Run locally
+```
+npm install
+npm run dev
+```
+Open http://localhost:3000. Register (with a `@nokia.com` email). If your email
+is in `ADMIN_EMAILS`, you'll see an **Open Host Dashboard** button.
+
+---
+
+## Running an event
+
+1. Players open the site and register; they land in the waiting room.
+2. Host opens **/dashboard**, sets role counts (use **Auto-fill** to derive them
+   from the player count) and round settings, then **Start game**.
+3. Host clicks **Start round**; the countdown begins on every player's screen.
+   Players use their **Ability** tab.
+4. On **End round**, the host moves hostages between rooms, then starts the next
+   round.
+5. After the final round, **End game** computes and reveals the winner
+   (President → Bomber → escorts → winning team).
+6. **Reset** returns everyone to the lobby (registrations are kept) for another
+   game.
+
+---
+
+## Deploy to Vercel (free)
+
+Two options — both need the env vars from step 3 added under
+**Vercel → Project → Settings → Environment Variables**.
+
+**A. Vercel CLI (no Git required):**
+```
+npx vercel        # first run links/creates the project
+npx vercel --prod
+```
+
+**B. Git import:** push this folder to GitHub/GitLab and "Import Project" in the
+Vercel dashboard.
+
+> Note: Vercel's Hobby plan is intended for non-commercial use; fine for an
+> internal event. For very large crowds (hundreds+ concurrent) consider a paid
+> tier or a small VM.
+
+## Project structure
+
+```
+app/
+  api/                 Secure route handlers (service-role; enforce game rules)
+  register/            Registration + waiting entry
+  play/                Player screen (flip card, timer, ability tab, reveal)
+  dashboard/           Host controls (lobby, settings, rounds, rooms, reveal)
+components/            FlipCard, RoundTimer, AbilityPanel, RevealPanel, realtime
+lib/
+  game/                types, role assignment, winner logic
+  supabase/            admin (server) + browser (realtime) clients
+  auth.ts session.ts   identity + admin guard + client fetch helper
+supabase/schema.sql    Database schema (run once)
+```
