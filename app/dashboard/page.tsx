@@ -28,6 +28,8 @@ interface AdminState {
     escort: number;
     analyst: number;
     disruptor: number;
+    analyst_uses_per_round: number;
+    disruptor_uses_per_game: number;
   } | null;
   game: GameState | null;
   rooms: { room_id: number; disrupted: boolean }[];
@@ -65,6 +67,8 @@ export default function DashboardPage() {
     disruptor: 0,
     roundCount: 3,
     roundMinutes: 10,
+    analystUsesPerRound: 3,
+    disruptorUsesPerGame: 1,
   });
 
   const load = useCallback(async () => {
@@ -98,6 +102,8 @@ export default function DashboardPage() {
         disruptor: counts.disruptor,
         roundCount: r.data.game?.round_count ?? 3,
         roundMinutes: Math.round((r.data.game?.round_duration_seconds ?? 600) / 60),
+        analystUsesPerRound: r.data.settings?.analyst_uses_per_round ?? 3,
+        disruptorUsesPerGame: r.data.settings?.disruptor_uses_per_game ?? 1,
       });
       initRef.current = true;
     }
@@ -131,7 +137,21 @@ export default function DashboardPage() {
       disruptor: form.disruptor,
       roundCount: form.roundCount,
       roundDurationSeconds: form.roundMinutes * 60,
+      analystUsesPerRound: form.analystUsesPerRound,
+      disruptorUsesPerGame: form.disruptorUsesPerGame,
     });
+  }
+
+  async function movePlayer(playerId: string, roomId: number) {
+    const r = await post("/api/admin/move", { playerId, roomId });
+    const moved = (r as unknown as { movedEscorts?: string[] } | null)
+      ?.movedEscorts;
+    if (moved && moved.length > 0) {
+      alert(
+        `Their escort also moves to Room ${roomId}: ${moved.join(", ")}.\n` +
+          `Ask them to switch rooms in real life too.`,
+      );
+    }
   }
 
   function autofill() {
@@ -201,6 +221,16 @@ export default function DashboardPage() {
   const nameOf = new Map(players.map((p) => [p.id, p.name]));
   const roomDisrupted = (room: number) =>
     state?.rooms.find((r) => r.room_id === room)?.disrupted ?? false;
+
+  // Reverse lookup: for each protected player, who is escorting them.
+  const escortsByTarget = new Map<string, string[]>();
+  players.forEach((p) => {
+    if (p.role === "escort" && p.attached_to) {
+      const list = escortsByTarget.get(p.attached_to) ?? [];
+      list.push(p.name);
+      escortsByTarget.set(p.attached_to, list);
+    }
+  });
 
   const numInput =
     "w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-center outline-none focus:border-accent";
@@ -306,7 +336,44 @@ export default function DashboardPage() {
                   }
                 />
               </label>
+              <label className="text-sm">
+                <span className="mb-1 block text-muted">Analyst reveals / round</span>
+                <input
+                  type="number"
+                  min={0}
+                  className={numInput}
+                  value={form.analystUsesPerRound}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      analystUsesPerRound: Number(e.target.value),
+                    }))
+                  }
+                />
+              </label>
+              <label className="text-sm">
+                <span className="mb-1 block text-muted">
+                  Disruptor rounds / game
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  max={form.roundCount}
+                  className={numInput}
+                  value={form.disruptorUsesPerGame}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      disruptorUsesPerGame: Number(e.target.value),
+                    }))
+                  }
+                />
+              </label>
             </div>
+            <p className="mt-2 text-xs text-muted">
+              Analyst reveals reset each round. Disruptor rounds is how many
+              rounds each Disruptor may disrupt (max = total rounds).
+            </p>
 
             <div className="mt-5 flex gap-3">
               <button
@@ -406,15 +473,47 @@ export default function DashboardPage() {
                   }
                 />
               </label>
+              <label className="text-sm">
+                <span className="mb-1 block text-muted">Analyst / round</span>
+                <input
+                  type="number"
+                  min={0}
+                  className={`${numInput} w-24`}
+                  value={form.analystUsesPerRound}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      analystUsesPerRound: Number(e.target.value),
+                    }))
+                  }
+                />
+              </label>
+              <label className="text-sm">
+                <span className="mb-1 block text-muted">Disruptor / game</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={form.roundCount}
+                  className={`${numInput} w-24`}
+                  value={form.disruptorUsesPerGame}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      disruptorUsesPerGame: Number(e.target.value),
+                    }))
+                  }
+                />
+              </label>
               <button
                 onClick={saveSettings}
                 disabled={busy}
                 className="rounded-lg border border-border bg-surface-2 px-4 py-2 font-semibold disabled:opacity-40"
               >
-                Save timing
+                Save settings
               </button>
               <p className="text-xs text-muted">
-                Applies to the next round you start.
+                Timing applies to the next round. Analyst resets each round;
+                Disruptor count is per game.
               </p>
             </div>
           </section>
@@ -470,15 +569,15 @@ export default function DashboardPage() {
                               → {nameOf.get(p.attached_to) ?? "?"}
                             </span>
                           )}
+                          {escortsByTarget.has(p.id) && (
+                            <span className="ml-1 italic text-accent">
+                              (escorted by {escortsByTarget.get(p.id)!.join(", ")})
+                            </span>
+                          )}
                         </span>
                         {status !== "ended" && (
                           <button
-                            onClick={() =>
-                              post("/api/admin/move", {
-                                playerId: p.id,
-                                roomId: room === 1 ? 2 : 1,
-                              })
-                            }
+                            onClick={() => movePlayer(p.id, room === 1 ? 2 : 1)}
                             disabled={busy}
                             className="rounded border border-border px-2 py-1 text-xs hover:border-accent"
                           >

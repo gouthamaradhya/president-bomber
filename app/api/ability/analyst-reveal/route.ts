@@ -37,13 +37,27 @@ export async function POST(request: Request) {
 
   const { data: secret } = await sb
     .from("player_secrets")
-    .select("role")
+    .select("role, analyst_used_round")
     .eq("player_id", player.id)
     .maybeSingle();
   if (!secret || secret.role !== "analyst") {
     return NextResponse.json(
       { error: "Only an Analyst can do this." },
       { status: 403 },
+    );
+  }
+
+  const { data: limits } = await sb
+    .from("settings")
+    .select("analyst_uses_per_round")
+    .eq("id", 1)
+    .maybeSingle();
+  const cap = limits?.analyst_uses_per_round ?? 0;
+  const used = secret.analyst_used_round ?? 0;
+  if (used >= cap) {
+    return NextResponse.json(
+      { error: "No reveals left this round." },
+      { status: 409 },
     );
   }
 
@@ -88,9 +102,16 @@ export async function POST(request: Request) {
       ? (targetSecret.spy_fake_color ?? targetSecret.team)
       : (targetSecret?.team ?? null);
 
+  // Consume one use for this round.
+  await sb
+    .from("player_secrets")
+    .update({ analyst_used_round: used + 1 })
+    .eq("player_id", player.id);
+
   return NextResponse.json({
     ok: true,
     name: `${target.first_name} ${target.last_name}`,
     color: revealedColor,
+    usesLeft: Math.max(0, cap - (used + 1)),
   });
 }

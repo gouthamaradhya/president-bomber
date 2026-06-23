@@ -51,8 +51,12 @@ export async function POST(request: Request) {
         round_ends_at: ends.toISOString(),
       })
       .eq("id", 1);
-    // New round => disruptions reset.
+    // New round => disruptions reset and Analyst per-round uses reset.
     await sb.from("room_state").update({ disrupted: false }).in("room_id", [1, 2]);
+    await sb
+      .from("player_secrets")
+      .update({ analyst_used_round: 0 })
+      .neq("player_id", "00000000-0000-0000-0000-000000000000");
   } else if (body.action === "end") {
     await sb
       .from("game_state")

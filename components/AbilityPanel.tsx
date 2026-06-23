@@ -17,6 +17,8 @@ interface AbilityPanelProps {
   roster: RosterPlayer[];
   escortTargetName: string | null;
   spyFakeColor: Team | null;
+  analystUsesLeft: number | null; // reveals remaining this round (analyst)
+  disruptorUsesLeft: number | null; // disrupts remaining this game (disruptor)
   onChanged: () => void;
 }
 
@@ -98,6 +100,8 @@ export function AbilityPanel({
   roster,
   escortTargetName,
   spyFakeColor,
+  analystUsesLeft,
+  disruptorUsesLeft,
   onChanged,
 }: AbilityPanelProps) {
   const [busy, setBusy] = useState(false);
@@ -110,6 +114,9 @@ export function AbilityPanel({
   const [confirmDisrupt, setConfirmDisrupt] = useState(false);
 
   const canUse = active && !disrupted;
+  const analystExhausted = analystUsesLeft !== null && analystUsesLeft <= 0;
+  const disruptorExhausted =
+    disruptorUsesLeft !== null && disruptorUsesLeft <= 0;
 
   function reset() {
     setMsg("");
@@ -245,10 +252,28 @@ export function AbilityPanel({
 
       {role === "analyst" && (
         <div>
+          {analystUsesLeft !== null && (
+            <p className="mb-2 text-sm text-muted">
+              Reveals left this round:{" "}
+              <span
+                className={`font-bold ${
+                  analystExhausted ? "text-team-red" : "text-accent"
+                }`}
+              >
+                {analystUsesLeft}
+              </span>
+            </p>
+          )}
+          {analystExhausted && canUse && (
+            <div className="mb-3 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm text-muted">
+              You&apos;ve used all your reveals for this round. They reset next
+              round.
+            </div>
+          )}
           <PlayerPicker
             roster={roster}
             onPick={doReveal}
-            disabled={!canUse}
+            disabled={!canUse || analystExhausted}
             busy={busy}
           />
           {revealResult && (
@@ -283,9 +308,26 @@ export function AbilityPanel({
 
       {role === "disruptor" && (
         <div>
+          {disruptorUsesLeft !== null && (
+            <p className="mb-2 text-sm text-muted">
+              Disrupts left this game:{" "}
+              <span
+                className={`font-bold ${
+                  disruptorExhausted ? "text-team-red" : "text-accent"
+                }`}
+              >
+                {disruptorUsesLeft}
+              </span>
+            </p>
+          )}
+          {disruptorExhausted && canUse && (
+            <div className="mb-3 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm text-muted">
+              You&apos;ve used all your disrupts for this game.
+            </div>
+          )}
           {!confirmDisrupt ? (
             <button
-              disabled={!canUse || busy}
+              disabled={!canUse || busy || disruptorExhausted}
               onClick={() => setConfirmDisrupt(true)}
               className="w-full rounded-lg bg-team-red px-4 py-4 font-bold text-white disabled:opacity-40"
             >

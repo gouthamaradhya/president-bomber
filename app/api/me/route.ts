@@ -44,14 +44,54 @@ export async function GET(request: Request) {
   } | null = null;
   let escortTargetName: string | null = null;
   let roomDisrupted = false;
+  const abilityUses: {
+    analystLeft: number | null;
+    disruptorLeft: number | null;
+  } = {
+    analystLeft: null,
+    disruptorLeft: null,
+  };
 
   if (game && game.status !== "lobby") {
     const { data: s } = await sb
       .from("player_secrets")
-      .select("team, role, spy_fake_color")
+      .select("team, role, spy_fake_color, analyst_used_round, disruptor_used_game")
       .eq("player_id", player.id)
       .maybeSingle();
-    secret = s ?? { team: null, role: "none", spy_fake_color: null };
+    const full = s ?? {
+      team: null,
+      role: "none",
+      spy_fake_color: null,
+      analyst_used_round: 0,
+      disruptor_used_game: 0,
+    };
+    secret = {
+      team: full.team,
+      role: full.role,
+      spy_fake_color: full.spy_fake_color,
+    };
+
+    // Remaining ability uses (only meaningful for analyst / disruptor).
+    if (full.role === "analyst" || full.role === "disruptor") {
+      const { data: limits } = await sb
+        .from("settings")
+        .select("analyst_uses_per_round, disruptor_uses_per_game")
+        .eq("id", 1)
+        .maybeSingle();
+      if (full.role === "analyst") {
+        const cap = limits?.analyst_uses_per_round ?? 0;
+        abilityUses.analystLeft = Math.max(
+          0,
+          cap - (full.analyst_used_round ?? 0),
+        );
+      } else {
+        const cap = limits?.disruptor_uses_per_game ?? 0;
+        abilityUses.disruptorLeft = Math.max(
+          0,
+          cap - (full.disruptor_used_game ?? 0),
+        );
+      }
+    }
 
     if (secret.role === "escort") {
       const { data: att } = await sb
@@ -70,7 +110,9 @@ export async function GET(request: Request) {
       }
     }
 
-    if (player.room_id) {
+    // Disruption only applies to the player's own room, and only while a round
+    // is actually live (it is cleared whenever a round starts/ends).
+    if (player.room_id && game.status === "in_round") {
       const { data: rs } = await sb
         .from("room_state")
         .select("disrupted")
@@ -94,6 +136,7 @@ export async function GET(request: Request) {
     secret,
     escortTargetName,
     roomDisrupted,
+    abilityUses,
     game,
   });
 }

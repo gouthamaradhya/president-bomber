@@ -37,7 +37,13 @@ export async function POST(request: Request) {
       .eq("is_admin", true);
     await sb
       .from("player_secrets")
-      .update({ team: null, role: "none", spy_fake_color: null })
+      .update({
+        team: null,
+        role: "none",
+        spy_fake_color: null,
+        analyst_used_round: 0,
+        disruptor_used_game: 0,
+      })
       .neq("player_id", ZERO_UUID);
   } else {
     await sb
@@ -46,7 +52,13 @@ export async function POST(request: Request) {
       .neq("id", ZERO_UUID);
     await sb
       .from("player_secrets")
-      .update({ team: null, role: "none", spy_fake_color: null })
+      .update({
+        team: null,
+        role: "none",
+        spy_fake_color: null,
+        analyst_used_round: 0,
+        disruptor_used_game: 0,
+      })
       .neq("player_id", ZERO_UUID);
   }
 

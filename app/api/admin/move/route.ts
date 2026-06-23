@@ -31,5 +31,26 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Could not move player." }, { status: 500 });
   }
 
-  return NextResponse.json({ ok: true });
+  // An Escort sticks with whoever they're protecting: if this player is being
+  // escorted, drag their active escort(s) into the same room automatically.
+  const { data: attachments } = await sb
+    .from("escort_attachments")
+    .select("escort_player_id")
+    .eq("target_player_id", playerId)
+    .eq("active", true);
+
+  const escortIds = (attachments ?? []).map((a) => a.escort_player_id);
+  let movedEscorts: string[] = [];
+  if (escortIds.length > 0) {
+    await sb.from("players").update({ room_id: roomId }).in("id", escortIds);
+    const { data: escortPlayers } = await sb
+      .from("players")
+      .select("first_name, last_name")
+      .in("id", escortIds);
+    movedEscorts = (escortPlayers ?? []).map(
+      (p) => `${p.first_name} ${p.last_name}`,
+    );
+  }
+
+  return NextResponse.json({ ok: true, movedEscorts });
 }

@@ -44,6 +44,8 @@ export async function POST(request: Request) {
       team: a.team,
       role: a.role,
       spy_fake_color: null,
+      analyst_used_round: 0,
+      disruptor_used_game: 0,
     })),
   );
 
@@ -75,6 +77,8 @@ export async function POST(request: Request) {
           team: null,
           role: "none",
           spy_fake_color: null,
+          analyst_used_round: 0,
+          disruptor_used_game: 0,
         })),
       );
   }

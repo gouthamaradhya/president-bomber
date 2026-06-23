@@ -25,6 +25,7 @@ interface MeResponse {
   secret: { team: Team | null; role: Role; spy_fake_color: Team | null } | null;
   escortTargetName: string | null;
   roomDisrupted: boolean;
+  abilityUses?: { analystLeft: number | null; disruptorLeft: number | null };
   game: GameState | null;
 }
 
@@ -157,7 +158,8 @@ export default function PlayPage() {
 
       {me?.roomDisrupted && status === "in_round" && (
         <div className="bg-team-red/15 px-4 py-2 text-center text-xs font-semibold text-team-red">
-          Your room is disrupted — abilities are disabled this round.
+          Room {player?.room_id} is disrupted — abilities here are disabled this
+          round.
         </div>
       )}
 
@@ -222,6 +224,8 @@ export default function PlayPage() {
                 roster={roster}
                 escortTargetName={me?.escortTargetName ?? null}
                 spyFakeColor={secret?.spy_fake_color ?? null}
+                analystUsesLeft={me?.abilityUses?.analystLeft ?? null}
+                disruptorUsesLeft={me?.abilityUses?.disruptorLeft ?? null}
                 onChanged={load}
               />
             )}
