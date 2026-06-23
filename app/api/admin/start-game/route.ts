@@ -13,11 +13,12 @@ export async function POST(request: Request) {
 
   const sb = getAdminClient();
 
-  const { data: players } = await sb.from("players").select("id");
-  const ids = (players ?? []).map((p) => p.id);
+  const { data: players } = await sb.from("players").select("id, is_admin");
+  const ids = (players ?? []).filter((p) => !p.is_admin).map((p) => p.id);
+  const adminIds = (players ?? []).filter((p) => p.is_admin).map((p) => p.id);
   if (ids.length < 2) {
     return NextResponse.json(
-      { error: "Need at least 2 players to start." },
+      { error: "Need at least 2 non-host players to start." },
       { status: 409 },
     );
   }
@@ -59,6 +60,24 @@ export async function POST(request: Request) {
         .eq("id", a.playerId),
     ),
   );
+
+  // Hosts are never players: clear any room/leader/role they may have.
+  if (adminIds.length > 0) {
+    await sb
+      .from("players")
+      .update({ room_id: null, is_leader: false, leader_team: null })
+      .in("id", adminIds);
+    await sb
+      .from("player_secrets")
+      .upsert(
+        adminIds.map((id) => ({
+          player_id: id,
+          team: null,
+          role: "none",
+          spy_fake_color: null,
+        })),
+      );
+  }
 
   // Clear attachments and disruptions from any previous game.
   await sb.from("escort_attachments").delete().neq("escort_player_id", "00000000-0000-0000-0000-000000000000");

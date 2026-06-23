@@ -15,7 +15,7 @@ export async function GET(request: Request) {
 
   const [{ data: players }, { data: secrets }, { data: attachments }, { data: settings }, { data: game }, { data: rooms }] =
     await Promise.all([
-      sb.from("players").select("id, first_name, last_name, room_id, is_leader, leader_team").order("first_name"),
+      sb.from("players").select("id, first_name, last_name, room_id, is_leader, leader_team, is_admin").order("first_name"),
       sb.from("player_secrets").select("player_id, team, role, spy_fake_color"),
       sb.from("escort_attachments").select("escort_player_id, target_player_id, active"),
       sb.from("settings").select("*").eq("id", 1).maybeSingle(),
@@ -33,23 +33,31 @@ export async function GET(request: Request) {
     }
   }
 
-  const fullPlayers = (players ?? []).map((p) => {
-    const s = secretMap.get(p.id);
-    return {
-      id: p.id,
-      name: `${p.first_name} ${p.last_name}`,
-      room_id: p.room_id,
-      is_leader: p.is_leader,
-      leader_team: p.leader_team,
-      team: s?.team ?? null,
-      role: s?.role ?? "none",
-      spy_fake_color: s?.spy_fake_color ?? null,
-      attached_to: attachMap.get(p.id) ?? null,
-    };
-  });
+  // Hosts (admins) are never players.
+  const hosts = (players ?? [])
+    .filter((p) => p.is_admin)
+    .map((p) => `${p.first_name} ${p.last_name}`);
+
+  const fullPlayers = (players ?? [])
+    .filter((p) => !p.is_admin)
+    .map((p) => {
+      const s = secretMap.get(p.id);
+      return {
+        id: p.id,
+        name: `${p.first_name} ${p.last_name}`,
+        room_id: p.room_id,
+        is_leader: p.is_leader,
+        leader_team: p.leader_team,
+        team: s?.team ?? null,
+        role: s?.role ?? "none",
+        spy_fake_color: s?.spy_fake_color ?? null,
+        attached_to: attachMap.get(p.id) ?? null,
+      };
+    });
 
   return NextResponse.json({
     players: fullPlayers,
+    hosts,
     settings,
     game,
     rooms: rooms ?? [],

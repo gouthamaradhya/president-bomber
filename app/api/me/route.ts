@@ -28,6 +28,15 @@ export async function GET(request: Request) {
 
   const isAdmin = isAdminEmail(player.email);
 
+  // Self-heal: ensure host accounts are flagged so they're excluded from play.
+  if (isAdmin) {
+    await sb
+      .from("players")
+      .update({ is_admin: true })
+      .eq("id", player.id)
+      .eq("is_admin", false);
+  }
+
   let secret: {
     team: string | null;
     role: string;

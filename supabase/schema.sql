@@ -16,8 +16,12 @@ create table if not exists public.players (
   room_id int,
   is_leader boolean not null default false,
   leader_team text check (leader_team in ('red','blue')),
+  is_admin boolean not null default false,
   joined_at timestamptz not null default now()
 );
+
+-- For existing databases created before is_admin was introduced.
+alter table public.players add column if not exists is_admin boolean not null default false;
 
 -- Private auth mapping (email + session token). Never exposed to clients.
 create table if not exists public.player_auth (

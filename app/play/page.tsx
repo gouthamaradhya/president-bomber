@@ -103,6 +103,24 @@ export default function PlayPage() {
     );
   }
 
+  if (me?.isAdmin) {
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-4 p-6 text-center">
+        <div className="text-5xl">🎛️</div>
+        <h1 className="text-2xl font-black">You&apos;re a host</h1>
+        <p className="text-sm text-muted">
+          Hosts don&apos;t play. Run the game from the dashboard.
+        </p>
+        <Link
+          href="/dashboard"
+          className="mt-2 w-full rounded-xl bg-accent px-4 py-3 font-bold text-black"
+        >
+          Open Host Dashboard
+        </Link>
+      </main>
+    );
+  }
+
   const game = me?.game ?? null;
   const player = me?.player ?? null;
   const secret = me?.secret ?? null;

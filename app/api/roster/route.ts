@@ -19,6 +19,7 @@ export async function GET(request: Request) {
     .from("players")
     .select("id, first_name, last_name")
     .eq("room_id", player.room_id)
+    .eq("is_admin", false)
     .neq("id", player.id)
     .order("first_name");
 

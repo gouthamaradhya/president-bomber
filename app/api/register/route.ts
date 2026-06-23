@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { randomBytes } from "crypto";
 import { getAdminClient } from "@/lib/supabase/admin";
+import { isAdminEmail } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +42,8 @@ export async function POST(request: Request) {
     );
   }
 
+  const admin = isAdminEmail(email);
+
   // Returning player? Let them rejoin with their existing token at any time.
   const { data: existing } = await sb
     .from("player_auth")
@@ -51,22 +54,24 @@ export async function POST(request: Request) {
   if (existing) {
     await sb
       .from("players")
-      .update({ first_name: firstName, last_name: lastName })
+      .update({ first_name: firstName, last_name: lastName, is_admin: admin })
       .eq("id", existing.player_id);
     return NextResponse.json({
       sessionToken: existing.session_token,
       playerId: existing.player_id,
       returning: true,
+      isAdmin: admin,
     });
   }
 
-  // New registration is only allowed while the game is in the lobby.
+  // New (non-admin) registration is only allowed while in the lobby. Hosts can
+  // register at any time so they can reach the dashboard mid-game.
   const { data: game } = await sb
     .from("game_state")
     .select("status")
     .eq("id", 1)
     .maybeSingle();
-  if (game && game.status !== "lobby") {
+  if (!admin && game && game.status !== "lobby") {
     return NextResponse.json(
       { error: "The game has already started. Ask the host to add you." },
       { status: 409 },
@@ -76,7 +81,7 @@ export async function POST(request: Request) {
   const token = randomBytes(32).toString("hex");
   const { data: player, error } = await sb
     .from("players")
-    .insert({ first_name: firstName, last_name: lastName })
+    .insert({ first_name: firstName, last_name: lastName, is_admin: admin })
     .select("id")
     .single();
   if (error || !player) {
@@ -98,5 +103,6 @@ export async function POST(request: Request) {
     sessionToken: token,
     playerId: player.id,
     returning: false,
+    isAdmin: admin,
   });
 }

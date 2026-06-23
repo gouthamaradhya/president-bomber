@@ -22,6 +22,7 @@ interface AdminPlayer {
 
 interface AdminState {
   players: AdminPlayer[];
+  hosts: string[];
   settings: {
     spy: number;
     escort: number;
@@ -155,6 +156,23 @@ export default function DashboardPage() {
     }
   }
 
+  async function resetGame(hard: boolean) {
+    if (hard) {
+      if (
+        !confirm(
+          "Wipe ALL registered players and game data for a brand new game? This cannot be undone.",
+        )
+      )
+        return;
+      if (!confirm("Are you absolutely sure? Every registration will be deleted."))
+        return;
+    } else if (!confirm("Reset to lobby? Players stay registered.")) {
+      return;
+    }
+    initRef.current = false;
+    await post("/api/admin/reset", hard ? { hard: true } : undefined);
+  }
+
   if (!loaded) {
     return (
       <main className="grid min-h-dvh place-items-center">
@@ -199,6 +217,9 @@ export default function DashboardPage() {
           <p className="text-sm text-muted">
             {state?.playerCount ?? 0} players · status:{" "}
             <span className="font-semibold text-foreground">{status}</span>
+            {state?.hosts && state.hosts.length > 0 && (
+              <span className="ml-1">· hosts: {state.hosts.join(", ")}</span>
+            )}
           </p>
         </div>
         <div className="flex items-center gap-4">
@@ -351,16 +372,50 @@ export default function DashboardPage() {
                 </button>
               )}
               <button
-                onClick={() => {
-                  if (confirm("Reset to lobby? Players stay registered.")) {
-                    initRef.current = false;
-                    post("/api/admin/reset");
-                  }
-                }}
+                onClick={() => resetGame(false)}
                 className="rounded-lg border border-border bg-surface-2 px-4 py-2 text-sm"
               >
-                Reset
+                Reset to lobby
               </button>
+            </div>
+          </section>
+
+          <section className="mb-6 rounded-2xl border border-border bg-surface p-4">
+            <div className="flex flex-wrap items-end gap-4">
+              <label className="text-sm">
+                <span className="mb-1 block text-muted">Rounds</span>
+                <input
+                  type="number"
+                  min={1}
+                  className={`${numInput} w-24`}
+                  value={form.roundCount}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, roundCount: Number(e.target.value) }))
+                  }
+                />
+              </label>
+              <label className="text-sm">
+                <span className="mb-1 block text-muted">Minutes / round</span>
+                <input
+                  type="number"
+                  min={1}
+                  className={`${numInput} w-28`}
+                  value={form.roundMinutes}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, roundMinutes: Number(e.target.value) }))
+                  }
+                />
+              </label>
+              <button
+                onClick={saveSettings}
+                disabled={busy}
+                className="rounded-lg border border-border bg-surface-2 px-4 py-2 font-semibold disabled:opacity-40"
+              >
+                Save timing
+              </button>
+              <p className="text-xs text-muted">
+                Applies to the next round you start.
+              </p>
             </div>
           </section>
 
@@ -475,6 +530,21 @@ export default function DashboardPage() {
           )}
         </>
       )}
+
+      <section className="mt-8 rounded-2xl border border-team-red/40 bg-team-red/5 p-4">
+        <h2 className="text-sm font-bold text-team-red">Danger zone</h2>
+        <p className="mt-1 text-xs text-muted">
+          Wipe every registration and all game data to start a completely fresh
+          game. Host accounts are kept so you stay logged in.
+        </p>
+        <button
+          onClick={() => resetGame(true)}
+          disabled={busy}
+          className="mt-3 rounded-lg bg-team-red px-4 py-2 font-bold text-white disabled:opacity-40"
+        >
+          Clear all players &amp; data
+        </button>
+      </section>
     </main>
   );
 }
