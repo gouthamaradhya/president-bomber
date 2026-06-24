@@ -34,27 +34,35 @@ export async function computeReveal(): Promise<RevealData> {
   const bomberId =
     (secrets ?? []).find((s) => s.role === "bomber")?.player_id ?? null;
 
+  const presidentRoom = presidentId ? (roomOf.get(presidentId) ?? null) : null;
+  const bomberRoom = bomberId ? (roomOf.get(bomberId) ?? null) : null;
+
   const activeAttachments = (attachments ?? []).filter(
     (a) => a.active && a.target_player_id,
   );
-  const escortsFor = (targetId: string | null): string[] =>
+  // Only bodyguards who are in the SAME room as their VIP actually protect them.
+  const guardsFor = (
+    targetId: string | null,
+    targetRoom: number | null,
+  ): string[] =>
     targetId
       ? activeAttachments
-          .filter((a) => a.target_player_id === targetId)
+          .filter(
+            (a) =>
+              a.target_player_id === targetId &&
+              roomOf.get(a.escort_player_id) === targetRoom,
+          )
           .map((a) => nameOf.get(a.escort_player_id) ?? "Unknown")
       : [];
 
-  const presidentEscorts = escortsFor(presidentId);
-  const bomberEscorts = escortsFor(bomberId);
-
-  const presidentRoom = presidentId ? (roomOf.get(presidentId) ?? null) : null;
-  const bomberRoom = bomberId ? (roomOf.get(bomberId) ?? null) : null;
+  const presidentEscorts = guardsFor(presidentId, presidentRoom);
+  const bomberEscorts = guardsFor(bomberId, bomberRoom);
 
   const winner = determineWinner({
     presidentRoom,
     bomberRoom,
-    presidentEscorted: presidentEscorts.length > 0,
-    bomberEscorted: bomberEscorts.length > 0,
+    presidentGuards: presidentEscorts.length,
+    bomberGuards: bomberEscorts.length,
   });
 
   return {

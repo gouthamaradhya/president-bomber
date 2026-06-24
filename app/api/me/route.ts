@@ -47,15 +47,19 @@ export async function GET(request: Request) {
   const abilityUses: {
     analystLeft: number | null;
     disruptorLeft: number | null;
+    bodyguardLeft: number | null;
   } = {
     analystLeft: null,
     disruptorLeft: null,
+    bodyguardLeft: null,
   };
 
   if (game && game.status !== "lobby") {
     const { data: s } = await sb
       .from("player_secrets")
-      .select("team, role, spy_fake_color, analyst_used_round, disruptor_used_game")
+      .select(
+        "team, role, spy_fake_color, analyst_used_round, escort_used_round, disruptor_used_game",
+      )
       .eq("player_id", player.id)
       .maybeSingle();
     const full = s ?? {
@@ -63,6 +67,7 @@ export async function GET(request: Request) {
       role: "none",
       spy_fake_color: null,
       analyst_used_round: 0,
+      escort_used_round: 0,
       disruptor_used_game: 0,
     };
     secret = {
@@ -71,11 +76,17 @@ export async function GET(request: Request) {
       spy_fake_color: full.spy_fake_color,
     };
 
-    // Remaining ability uses (only meaningful for analyst / disruptor).
-    if (full.role === "analyst" || full.role === "disruptor") {
+    // Remaining ability uses (only meaningful for analyst / disruptor / escort).
+    if (
+      full.role === "analyst" ||
+      full.role === "disruptor" ||
+      full.role === "escort"
+    ) {
       const { data: limits } = await sb
         .from("settings")
-        .select("analyst_uses_per_round, disruptor_uses_per_game")
+        .select(
+          "analyst_uses_per_round, escort_uses_per_round, disruptor_uses_per_game",
+        )
         .eq("id", 1)
         .maybeSingle();
       if (full.role === "analyst") {
@@ -83,6 +94,12 @@ export async function GET(request: Request) {
         abilityUses.analystLeft = Math.max(
           0,
           cap - (full.analyst_used_round ?? 0),
+        );
+      } else if (full.role === "escort") {
+        const cap = limits?.escort_uses_per_round ?? 0;
+        abilityUses.bodyguardLeft = Math.max(
+          0,
+          cap - (full.escort_used_round ?? 0),
         );
       } else {
         const cap = limits?.disruptor_uses_per_game ?? 0;

@@ -11,6 +11,17 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Not authorized." }, { status: 403 });
   }
 
+  // This is the secret-bearing state (teams, roles, attachments). When a
+  // super-admin password is configured it must be supplied, so this data can
+  // never be fetched from the projector dashboard or by a curious bystander.
+  const superPw = (process.env.SUPER_ADMIN_PASSWORD || "").trim();
+  if (superPw && request.headers.get("x-super-password") !== superPw) {
+    return NextResponse.json(
+      { error: "Super admin password required.", needsPassword: true },
+      { status: 401 },
+    );
+  }
+
   const sb = getAdminClient();
 
   const [{ data: players }, { data: secrets }, { data: attachments }, { data: settings }, { data: game }, { data: rooms }] =

@@ -34,11 +34,28 @@ function WinnerBanner({ winner }: { winner: Team }) {
   );
 }
 
+/** Plain-language explanation of why the winner won, from the final state. */
+function winReason(data: RevealData): string {
+  if (!data.president || !data.bomber) {
+    return "A VIP was never placed, so the President survives by default.";
+  }
+  if (!data.sameRoom) {
+    return "President and Bomber ended in different rooms — the President got away.";
+  }
+  const p = data.presidentEscorts.length;
+  const b = data.bomberEscorts.length;
+  if (p > b) {
+    return `Same room, but the President's ${p} bodyguard(s) outnumbered the Bomber's ${b} — the President is shielded.`;
+  }
+  return `Same room, and the Bomber's ${b} bodyguard(s) cancelled the President's ${p} — the Bomber gets through.`;
+}
+
 /** Full (non-staged) reveal, used on the player screen after the game ends. */
 export function RevealPanel({ data }: { data: RevealData }) {
   return (
     <div className="space-y-4">
       <WinnerBanner winner={data.winner} />
+      <p className="px-1 text-center text-sm text-muted">{winReason(data)}</p>
       <div className="grid gap-4 rounded-2xl border border-border bg-surface p-5">
         <Line
           label="President"
@@ -149,6 +166,9 @@ export function StagedReveal({
         ) : (
           <>
             <WinnerBanner winner={data.winner} />
+            <p className="mt-3 text-center text-sm text-muted">
+              {winReason(data)}
+            </p>
             <button
               onClick={onClose}
               className="mt-6 w-full rounded-xl border border-border bg-surface-2 px-4 py-3 font-semibold"

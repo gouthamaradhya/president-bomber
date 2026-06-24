@@ -42,6 +42,7 @@ export async function POST(request: Request) {
         role: "none",
         spy_fake_color: null,
         analyst_used_round: 0,
+        escort_used_round: 0,
         disruptor_used_game: 0,
       })
       .neq("player_id", ZERO_UUID);
@@ -57,6 +58,7 @@ export async function POST(request: Request) {
         role: "none",
         spy_fake_color: null,
         analyst_used_round: 0,
+        escort_used_round: 0,
         disruptor_used_game: 0,
       })
       .neq("player_id", ZERO_UUID);

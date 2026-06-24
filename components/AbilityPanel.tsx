@@ -19,6 +19,7 @@ interface AbilityPanelProps {
   spyFakeColor: Team | null;
   analystUsesLeft: number | null; // reveals remaining this round (analyst)
   disruptorUsesLeft: number | null; // disrupts remaining this game (disruptor)
+  bodyguardUsesLeft: number | null; // attach attempts remaining this round (escort)
   onChanged: () => void;
 }
 
@@ -102,6 +103,7 @@ export function AbilityPanel({
   spyFakeColor,
   analystUsesLeft,
   disruptorUsesLeft,
+  bodyguardUsesLeft,
   onChanged,
 }: AbilityPanelProps) {
   const [busy, setBusy] = useState(false);
@@ -117,6 +119,8 @@ export function AbilityPanel({
   const analystExhausted = analystUsesLeft !== null && analystUsesLeft <= 0;
   const disruptorExhausted =
     disruptorUsesLeft !== null && disruptorUsesLeft <= 0;
+  const bodyguardExhausted =
+    bodyguardUsesLeft !== null && bodyguardUsesLeft <= 0;
 
   function reset() {
     setMsg("");
@@ -321,15 +325,34 @@ export function AbilityPanel({
               </button>
             </div>
           )}
-          <p className="mb-2 text-xs text-muted">
-            {escortTargetName
-              ? "Pick someone else to switch who you protect."
-              : "Pick a player in your room to protect."}
-          </p>
+          {bodyguardUsesLeft !== null && (
+            <p className="mb-2 text-sm text-muted">
+              Attaches left this round:{" "}
+              <span
+                className={`font-bold ${
+                  bodyguardExhausted ? "text-team-red" : "text-accent"
+                }`}
+              >
+                {bodyguardUsesLeft}
+              </span>
+            </p>
+          )}
+          {bodyguardExhausted && canUse ? (
+            <div className="mb-3 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm text-muted">
+              You&apos;ve used all your attaches for this round. They reset next
+              round. Choose carefully!
+            </div>
+          ) : (
+            <p className="mb-2 text-xs text-muted">
+              {escortTargetName
+                ? "Pick someone else to switch who you protect."
+                : "Pick a player in your room to protect."}
+            </p>
+          )}
           <PlayerPicker
             roster={roster}
             onPick={doAttach}
-            disabled={!canUse}
+            disabled={!canUse || bodyguardExhausted}
             busy={busy}
           />
           {feedback}

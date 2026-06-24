@@ -43,13 +43,27 @@ export async function POST(request: Request) {
 
   const { data: secret } = await sb
     .from("player_secrets")
-    .select("role, team")
+    .select("role, team, escort_used_round")
     .eq("player_id", player.id)
     .maybeSingle();
   if (!secret || secret.role !== "escort") {
     return NextResponse.json(
       { error: "Only a Bodyguard can do this." },
       { status: 403 },
+    );
+  }
+
+  const { data: limits } = await sb
+    .from("settings")
+    .select("escort_uses_per_round")
+    .eq("id", 1)
+    .maybeSingle();
+  const cap = limits?.escort_uses_per_round ?? 0;
+  const used = secret.escort_used_round ?? 0;
+  if (used >= cap) {
+    return NextResponse.json(
+      { error: "No attach attempts left this round." },
+      { status: 409 },
     );
   }
 
@@ -82,6 +96,14 @@ export async function POST(request: Request) {
     );
   }
 
+  // Any attach attempt at a valid in-room target costs one use this round —
+  // even a forbidden VIP. This is what stops a Bodyguard from spamming attach
+  // to probe who the rival President/Bomber is.
+  await sb
+    .from("player_secrets")
+    .update({ escort_used_round: used + 1 })
+    .eq("player_id", player.id);
+
   const { data: targetSecret } = await sb
     .from("player_secrets")
     .select("role")
@@ -89,16 +111,14 @@ export async function POST(request: Request) {
     .maybeSingle();
 
   // Constraint: a Red Bodyguard can't protect the President; a Blue Bodyguard
-  // can't protect the Bomber.
-  if (secret.team === "red" && targetSecret?.role === "president") {
+  // can't protect the Bomber. The error stays vague on purpose so it doesn't
+  // leak that the target is the rival VIP — players have to figure it out.
+  const forbidden =
+    (secret.team === "red" && targetSecret?.role === "president") ||
+    (secret.team === "blue" && targetSecret?.role === "bomber");
+  if (forbidden) {
     return NextResponse.json(
-      { error: "A Red Bodyguard cannot protect the President." },
-      { status: 403 },
-    );
-  }
-  if (secret.team === "blue" && targetSecret?.role === "bomber") {
-    return NextResponse.json(
-      { error: "A Blue Bodyguard cannot protect the Bomber." },
+      { error: "You can't protect this player." },
       { status: 403 },
     );
   }

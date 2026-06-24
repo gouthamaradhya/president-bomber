@@ -6,22 +6,25 @@ import { api, getToken } from "@/lib/session";
 import { useRealtimeRefresh } from "@/components/realtime";
 import { RoundTimer } from "@/components/RoundTimer";
 import { StagedReveal, type RevealData } from "@/components/RevealPanel";
-import { prettyRole, type GameState, type Role, type Team } from "@/lib/game/types";
+import { prettyRole, type GameState } from "@/lib/game/types";
 
-interface AdminPlayer {
+/**
+ * Projector dashboard — safe to display to the whole room. It shows only public
+ * facts (names, room, a neutral leader flag) and NEVER a player's team, role or
+ * bodyguard links. It can still run the game and shuffle players between rooms.
+ * The secret-bearing "super admin" view lives at /dashboard/super behind a
+ * password.
+ */
+
+interface PublicPlayer {
   id: string;
   name: string;
   room_id: number | null;
   is_leader: boolean;
-  leader_team: Team | null;
-  team: Team | null;
-  role: Role;
-  spy_fake_color: Team | null;
-  attached_to: string | null;
 }
 
-interface AdminState {
-  players: AdminPlayer[];
+interface ProjectorState {
+  players: PublicPlayer[];
   hosts: string[];
   settings: {
     spy: number;
@@ -29,6 +32,7 @@ interface AdminState {
     analyst: number;
     disruptor: number;
     analyst_uses_per_round: number;
+    escort_uses_per_round: number;
     disruptor_uses_per_game: number;
   } | null;
   game: GameState | null;
@@ -42,16 +46,8 @@ interface AdminState {
   playerCount: number;
 }
 
-function TeamPill({ team }: { team: Team | null }) {
-  if (team === "red")
-    return <span className="badge-red rounded px-1.5 py-0.5 text-[10px] font-bold">RED</span>;
-  if (team === "blue")
-    return <span className="badge-blue rounded px-1.5 py-0.5 text-[10px] font-bold">BLUE</span>;
-  return <span className="rounded bg-surface-2 px-1.5 py-0.5 text-[10px] text-muted">—</span>;
-}
-
-export default function DashboardPage() {
-  const [state, setState] = useState<AdminState | null>(null);
+export default function ProjectorDashboardPage() {
+  const [state, setState] = useState<ProjectorState | null>(null);
   const [authorized, setAuthorized] = useState<boolean | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -68,6 +64,7 @@ export default function DashboardPage() {
     roundCount: 3,
     roundMinutes: 10,
     analystUsesPerRound: 3,
+    bodyguardUsesPerRound: 1,
     disruptorUsesPerGame: 1,
   });
 
@@ -77,7 +74,9 @@ export default function DashboardPage() {
       setLoaded(true);
       return;
     }
-    const r = await api<AdminState & { error?: string }>("/api/admin/state");
+    const r = await api<ProjectorState & { error?: string }>(
+      "/api/admin/projector-state",
+    );
     setLoaded(true);
     if (r.status === 403 || r.data?.error) {
       setAuthorized(false);
@@ -103,6 +102,7 @@ export default function DashboardPage() {
         roundCount: r.data.game?.round_count ?? 3,
         roundMinutes: Math.round((r.data.game?.round_duration_seconds ?? 600) / 60),
         analystUsesPerRound: r.data.settings?.analyst_uses_per_round ?? 3,
+        bodyguardUsesPerRound: r.data.settings?.escort_uses_per_round ?? 1,
         disruptorUsesPerGame: r.data.settings?.disruptor_uses_per_game ?? 1,
       });
       initRef.current = true;
@@ -138,49 +138,34 @@ export default function DashboardPage() {
       roundCount: form.roundCount,
       roundDurationSeconds: form.roundMinutes * 60,
       analystUsesPerRound: form.analystUsesPerRound,
+      bodyguardUsesPerRound: form.bodyguardUsesPerRound,
       disruptorUsesPerGame: form.disruptorUsesPerGame,
     });
   }
 
-  async function movePlayer(playerId: string, roomId: number, override = false) {
+  // Silent move: the projector must never reveal who is a bodyguard, so it
+  // auto-overrides the separation guard and ignores any escort details.
+  async function movePlayer(playerId: string, roomId: number) {
     setBusy(true);
-    const r = await api<{
-      error?: string;
-      needsOverride?: boolean;
-      chargeName?: string;
-      movedEscorts?: string[];
-    }>("/api/admin/move", {
+    const r = await api<{ error?: string }>("/api/admin/move", {
       method: "POST",
-      body: JSON.stringify({ playerId, roomId, override }),
+      body: JSON.stringify({ playerId, roomId, silent: true }),
     });
     setBusy(false);
-
     if (!r.ok) {
-      if (r.data?.needsOverride) {
-        const ok = confirm(
-          `This bodyguard is protecting ${r.data.chargeName}. Moving them ` +
-            `alone breaks the protection. Move anyway?`,
-        );
-        if (ok) await movePlayer(playerId, roomId, true);
-        return;
-      }
       alert(r.data?.error ?? "Action failed.");
       return;
     }
-
     await load();
-    const moved = r.data?.movedEscorts;
-    if (moved && moved.length > 0) {
-      alert(
-        `Their bodyguard also moves to Room ${roomId}: ${moved.join(", ")}.\n` +
-          `Ask them to switch rooms in real life too.`,
-      );
-    }
   }
 
   function autofill() {
     if (!state) return;
-    setForm((f) => ({ ...f, ...state.suggestedCounts }));
+    setForm((f) => ({
+      ...f,
+      ...state.suggestedCounts,
+      bodyguardUsesPerRound: 1,
+    }));
   }
 
   async function endGame() {
@@ -200,21 +185,10 @@ export default function DashboardPage() {
     }
   }
 
-  async function resetGame(hard: boolean) {
-    if (hard) {
-      if (
-        !confirm(
-          "Wipe ALL registered players and game data for a brand new game? This cannot be undone.",
-        )
-      )
-        return;
-      if (!confirm("Are you absolutely sure? Every registration will be deleted."))
-        return;
-    } else if (!confirm("Reset to lobby? Players stay registered.")) {
-      return;
-    }
+  async function resetGame() {
+    if (!confirm("Reset to lobby? Players stay registered.")) return;
     initRef.current = false;
-    await post("/api/admin/reset", hard ? { hard: true } : undefined);
+    await post("/api/admin/reset");
   }
 
   if (!loaded) {
@@ -242,19 +216,8 @@ export default function DashboardPage() {
   const game = state?.game ?? null;
   const status = game?.status ?? "lobby";
   const players = state?.players ?? [];
-  const nameOf = new Map(players.map((p) => [p.id, p.name]));
   const roomDisrupted = (room: number) =>
     state?.rooms.find((r) => r.room_id === room)?.disrupted ?? false;
-
-  // Reverse lookup: for each protected player, who is escorting them.
-  const escortsByTarget = new Map<string, string[]>();
-  players.forEach((p) => {
-    if (p.role === "escort" && p.attached_to) {
-      const list = escortsByTarget.get(p.attached_to) ?? [];
-      list.push(p.name);
-      escortsByTarget.set(p.attached_to, list);
-    }
-  });
 
   const numInput =
     "w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-center outline-none focus:border-accent";
@@ -267,17 +230,21 @@ export default function DashboardPage() {
 
       <header className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
         <div>
-          <h1 className="text-2xl font-black">Host Dashboard</h1>
+          <h1 className="text-2xl font-black">President &amp; Bomber</h1>
           <p className="text-sm text-muted">
             {state?.playerCount ?? 0} players · status:{" "}
             <span className="font-semibold text-foreground">{status}</span>
-            {state?.hosts && state.hosts.length > 0 && (
-              <span className="ml-1">· hosts: {state.hosts.join(", ")}</span>
-            )}
+            <span className="ml-1">· projector view (roles hidden)</span>
           </p>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3">
           <RoundTimer game={game} />
+          <Link
+            href="/dashboard/super"
+            className="rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+          >
+            Super admin
+          </Link>
           <Link
             href="/play"
             className="rounded-lg border border-border bg-surface px-3 py-2 text-sm"
@@ -376,6 +343,21 @@ export default function DashboardPage() {
                 />
               </label>
               <label className="text-sm">
+                <span className="mb-1 block text-muted">Bodyguard attaches / round</span>
+                <input
+                  type="number"
+                  min={0}
+                  className={numInput}
+                  value={form.bodyguardUsesPerRound}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      bodyguardUsesPerRound: Number(e.target.value),
+                    }))
+                  }
+                />
+              </label>
+              <label className="text-sm">
                 <span className="mb-1 block text-muted">
                   Disruptor rounds / game
                 </span>
@@ -395,8 +377,9 @@ export default function DashboardPage() {
               </label>
             </div>
             <p className="mt-2 text-xs text-muted">
-              Analyst reveals reset each round. Disruptor rounds is how many
-              rounds each Disruptor may disrupt (max = total rounds).
+              Analyst reveals and Bodyguard attaches reset each round. Disruptor
+              rounds is how many rounds each Disruptor may disrupt (max = total
+              rounds).
             </p>
 
             <div className="mt-5 flex gap-3">
@@ -463,7 +446,7 @@ export default function DashboardPage() {
                 </button>
               )}
               <button
-                onClick={() => resetGame(false)}
+                onClick={resetGame}
                 className="rounded-lg border border-border bg-surface-2 px-4 py-2 text-sm"
               >
                 Reset to lobby
@@ -513,6 +496,21 @@ export default function DashboardPage() {
                 />
               </label>
               <label className="text-sm">
+                <span className="mb-1 block text-muted">Bodyguard / round</span>
+                <input
+                  type="number"
+                  min={0}
+                  className={`${numInput} w-24`}
+                  value={form.bodyguardUsesPerRound}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      bodyguardUsesPerRound: Number(e.target.value),
+                    }))
+                  }
+                />
+              </label>
+              <label className="text-sm">
                 <span className="mb-1 block text-muted">Disruptor / game</span>
                 <input
                   type="number"
@@ -536,8 +534,8 @@ export default function DashboardPage() {
                 Save settings
               </button>
               <p className="text-xs text-muted">
-                Timing applies to the next round. Analyst resets each round;
-                Disruptor count is per game.
+                Timing applies to the next round. Analyst &amp; Bodyguard reset
+                each round; Disruptor count is per game.
               </p>
             </div>
           </section>
@@ -572,30 +570,11 @@ export default function DashboardPage() {
                         key={p.id}
                         className="flex items-center gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm"
                       >
-                        <TeamPill team={p.team} />
                         <span className="flex-1 truncate">
                           {p.name}
                           {p.is_leader && (
                             <span className="ml-1 text-[10px] font-bold text-accent">
                               ★LEADER
-                            </span>
-                          )}
-                        </span>
-                        <span className="text-xs text-muted">
-                          {prettyRole(p.role)}
-                          {p.role === "spy" && p.spy_fake_color && (
-                            <span className="ml-1 italic">
-                              (fakes {p.spy_fake_color})
-                            </span>
-                          )}
-                          {p.role === "escort" && p.attached_to && (
-                            <span className="ml-1 italic">
-                              → {nameOf.get(p.attached_to) ?? "?"}
-                            </span>
-                          )}
-                          {escortsByTarget.has(p.id) && (
-                            <span className="ml-1 italic text-accent">
-                              (guarded by {escortsByTarget.get(p.id)!.join(", ")})
                             </span>
                           )}
                         </span>
@@ -628,7 +607,6 @@ export default function DashboardPage() {
                       key={p.id}
                       className="flex items-center gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm"
                     >
-                      <TeamPill team={p.team} />
                       <span className="flex-1">{p.name}</span>
                       <button
                         onClick={() => movePlayer(p.id, 1)}
@@ -649,21 +627,6 @@ export default function DashboardPage() {
           )}
         </>
       )}
-
-      <section className="mt-8 rounded-2xl border border-team-red/40 bg-team-red/5 p-4">
-        <h2 className="text-sm font-bold text-team-red">Danger zone</h2>
-        <p className="mt-1 text-xs text-muted">
-          Wipe every registration and all game data to start a completely fresh
-          game. Host accounts are kept so you stay logged in.
-        </p>
-        <button
-          onClick={() => resetGame(true)}
-          disabled={busy}
-          className="mt-3 rounded-lg bg-team-red px-4 py-2 font-bold text-white disabled:opacity-40"
-        >
-          Clear all players &amp; data
-        </button>
-      </section>
 
       <footer className="mt-8 text-center text-xs text-muted">
         © {new Date().getFullYear()} Goutham

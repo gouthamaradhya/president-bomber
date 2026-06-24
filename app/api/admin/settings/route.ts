@@ -68,6 +68,14 @@ export async function POST(request: Request) {
       3,
     );
   }
+  if (body.bodyguardUsesPerRound !== undefined) {
+    settingsUpdate.escort_uses_per_round = clampInt(
+      body.bodyguardUsesPerRound,
+      0,
+      50,
+      1,
+    );
+  }
   if (body.disruptorUsesPerGame !== undefined) {
     // A disruptor can disrupt at most once per round, so cap at round_count.
     settingsUpdate.disruptor_uses_per_game = clampInt(

@@ -63,7 +63,9 @@ function buildTeamRoles(size: number, team: Team, counts: RoleCounts): Role[] {
 /**
  * Splits players into two ~equal teams (Blue holds the President, Red the
  * Bomber), assigns roles per the supplied counts, and designates one Blue
- * leader (room 1) and one Red leader (room 2), preferring non-VIP players.
+ * leader (room 1) and one Red leader (room 2). Leaders are preferably players
+ * with NO special role, so power roles and leadership land on different people
+ * and more players get a responsibility.
  *
  * Room placement is otherwise RANDOM (rooms stay balanced in size). The only
  * guarantee is that each leader's room contains at least one Analyst of the
@@ -106,11 +108,15 @@ export function assignRolesAndRooms(
     }),
   );
 
-  // Choose leaders: a Blue (room 1) and a Red (room 2), avoiding the VIPs.
-  // assignments are already in shuffled order, so [0] is effectively random.
+  // Choose leaders: a Blue (room 1) and a Red (room 2). Prefer a role-less
+  // player so leadership spreads responsibility beyond the power roles; fall
+  // back to any non-VIP, then to anyone. assignments are already in shuffled
+  // order, so [0] is effectively a random pick within each preference tier.
   const pickLeader = (team: Team): Assignment | null => {
     const pool = assignments.filter((a) => a.team === team);
     if (pool.length === 0) return null;
+    const roleless = pool.filter((a) => a.role === "none");
+    if (roleless.length > 0) return roleless[0];
     const nonVip = pool.filter(
       (a) => a.role !== "president" && a.role !== "bomber",
     );

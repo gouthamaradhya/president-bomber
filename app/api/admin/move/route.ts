@@ -10,7 +10,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Not authorized." }, { status: 403 });
   }
 
-  let body: { playerId?: string; roomId?: number; override?: boolean };
+  let body: {
+    playerId?: string;
+    roomId?: number;
+    override?: boolean;
+    silent?: boolean;
+  };
   try {
     body = await request.json();
   } catch {
@@ -18,7 +23,11 @@ export async function POST(request: Request) {
   }
   const playerId = body.playerId;
   const roomId = Number(body.roomId);
-  const override = !!body.override;
+  // The projector dashboard moves players "silently": it must never reveal who
+  // is a bodyguard, so it auto-overrides the separation guard and gets no
+  // escort details back.
+  const silent = !!body.silent;
+  const override = silent || !!body.override;
   if (!playerId || (roomId !== 1 && roomId !== 2)) {
     return NextResponse.json({ error: "Invalid move." }, { status: 400 });
   }
@@ -90,5 +99,7 @@ export async function POST(request: Request) {
     );
   }
 
+  // Silent (projector) moves must not leak who a bodyguard is.
+  if (silent) return NextResponse.json({ ok: true });
   return NextResponse.json({ ok: true, movedEscorts });
 }

@@ -67,6 +67,7 @@ NEXT_PUBLIC_SUPABASE_URL=https://YOUR-PROJECT.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR_ANON_KEY
 SUPABASE_SERVICE_ROLE_KEY=YOUR_SERVICE_ROLE_KEY    # keep secret!
 ADMIN_EMAILS=host1@nokia.com,host2@nokia.com
+SUPER_ADMIN_PASSWORD=pick-a-strong-password        # gates the super admin view
 ```
 
 ### 4. Run locally
@@ -76,6 +77,16 @@ npm run dev
 ```
 Open http://localhost:3000. Register (with a `@nokia.com` email). If your email
 is in `ADMIN_EMAILS`, you'll see an **Open Host Dashboard** button.
+
+### Two dashboards
+- **/dashboard** — the **projector dashboard**, safe to show the whole room. It
+  runs the game (settings, rounds, start/end, move players, reset to lobby, and
+  the end-game reveal) but never shows any player's team, role or bodyguard
+  links. Moves are "silent" so shuffling players never exposes who guards whom.
+- **/dashboard/super** — the **super admin dashboard** (teams, roles, spy fakes,
+  bodyguard links, danger zone). Reached from a button on the projector
+  dashboard and gated by `SUPER_ADMIN_PASSWORD`. The secret-bearing data is also
+  withheld server-side until the password is supplied.
 
 ---
 

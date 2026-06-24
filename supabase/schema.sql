@@ -38,14 +38,16 @@ create table if not exists public.player_secrets (
   role text not null default 'none'
     check (role in ('none','president','bomber','spy','escort','analyst','disruptor')),
   spy_fake_color text check (spy_fake_color in ('red','blue')),
-  -- Usage counters. analyst_used_round resets each round; disruptor_used_game
-  -- resets each game. Used to enforce the configurable usage limits.
+  -- Usage counters. analyst_used_round / escort_used_round reset each round;
+  -- disruptor_used_game resets each game. Enforce the configurable limits.
   analyst_used_round int not null default 0,
+  escort_used_round int not null default 0,
   disruptor_used_game int not null default 0
 );
 
 -- For existing databases created before usage counters were introduced.
 alter table public.player_secrets add column if not exists analyst_used_round int not null default 0;
+alter table public.player_secrets add column if not exists escort_used_round int not null default 0;
 alter table public.player_secrets add column if not exists disruptor_used_game int not null default 0;
 
 -- Escort attachments (who is protecting whom). Locked to clients.
@@ -70,14 +72,18 @@ create table if not exists public.settings (
   analyst int not null default 0,
   disruptor int not null default 0,
   -- Usage limits. analyst_uses_per_round = max Analyst reveals per round (per
-  -- analyst). disruptor_uses_per_game = how many rounds each Disruptor may
-  -- disrupt across the whole game (capped at round_count by the admin API).
+  -- analyst). escort_uses_per_round = max Bodyguard attach attempts per round
+  -- (per bodyguard; keeps them from spamming attach to probe the VIPs).
+  -- disruptor_uses_per_game = how many rounds each Disruptor may disrupt across
+  -- the whole game (capped at round_count by the admin API).
   analyst_uses_per_round int not null default 3,
+  escort_uses_per_round int not null default 1,
   disruptor_uses_per_game int not null default 1
 );
 
 -- For existing databases created before usage limits were introduced.
 alter table public.settings add column if not exists analyst_uses_per_round int not null default 3;
+alter table public.settings add column if not exists escort_uses_per_round int not null default 1;
 alter table public.settings add column if not exists disruptor_uses_per_game int not null default 1;
 
 -- Singleton game state. Public (round timer, status, winner once revealed).

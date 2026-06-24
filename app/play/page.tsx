@@ -25,7 +25,11 @@ interface MeResponse {
   secret: { team: Team | null; role: Role; spy_fake_color: Team | null } | null;
   escortTargetName: string | null;
   roomDisrupted: boolean;
-  abilityUses?: { analystLeft: number | null; disruptorLeft: number | null };
+  abilityUses?: {
+    analystLeft: number | null;
+    disruptorLeft: number | null;
+    bodyguardLeft: number | null;
+  };
   game: GameState | null;
 }
 
@@ -229,6 +233,7 @@ export default function PlayPage() {
                 spyFakeColor={secret?.spy_fake_color ?? null}
                 analystUsesLeft={me?.abilityUses?.analystLeft ?? null}
                 disruptorUsesLeft={me?.abilityUses?.disruptorLeft ?? null}
+                bodyguardUsesLeft={me?.abilityUses?.bodyguardLeft ?? null}
                 onChanged={load}
               />
             )}
