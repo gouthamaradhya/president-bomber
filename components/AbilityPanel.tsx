@@ -161,7 +161,21 @@ export function AbilityPanel({
     setBusy(false);
     if (!r.ok) setError(r.data.error ?? "Failed.");
     else {
-      setMsg(`You are now attached to ${r.data.targetName}.`);
+      setMsg(`You are now protecting ${r.data.targetName}.`);
+      onChanged();
+    }
+  }
+
+  async function doDetach() {
+    reset();
+    setBusy(true);
+    const r = await api<{ error?: string }>("/api/ability/escort-detach", {
+      method: "POST",
+    });
+    setBusy(false);
+    if (!r.ok) setError(r.data.error ?? "Failed.");
+    else {
+      setMsg("You are no longer protecting anyone.");
       onChanged();
     }
   }
@@ -291,11 +305,27 @@ export function AbilityPanel({
       {role === "escort" && (
         <div>
           {escortTargetName && (
-            <p className="mb-3 text-sm">
-              Attached to:{" "}
-              <span className="font-semibold text-accent">{escortTargetName}</span>
-            </p>
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <p className="text-sm">
+                Protecting:{" "}
+                <span className="font-semibold text-accent">
+                  {escortTargetName}
+                </span>
+              </p>
+              <button
+                disabled={!canUse || busy}
+                onClick={doDetach}
+                className="shrink-0 rounded-lg border border-team-red/50 bg-team-red/10 px-3 py-1.5 text-xs font-semibold text-team-red disabled:opacity-40"
+              >
+                Stop protecting
+              </button>
+            </div>
           )}
+          <p className="mb-2 text-xs text-muted">
+            {escortTargetName
+              ? "Pick someone else to switch who you protect."
+              : "Pick a player in your room to protect."}
+          </p>
           <PlayerPicker
             roster={roster}
             onPick={doAttach}

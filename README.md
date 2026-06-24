@@ -12,7 +12,7 @@ Supabase Free) and comfortably handle ~30–60 players.
 ## How the game works
 
 - Two teams: **Red** (has the **Bomber**) and **Blue** (has the **President**).
-- Extra roles per team: **Spy, Escort, Analyst, Disruptor** (and many players
+- Extra roles per team: **Spy, Bodyguard, Analyst, Disruptor** (and many players
   have no special role).
 - Players are split across **2 rooms**. Each round (default 3 × 10 min) they
   talk, bluff, and use abilities. Between rounds the **host** moves "hostages"
@@ -21,14 +21,14 @@ Supabase Free) and comfortably handle ~30–60 players.
   - **Spy** – choose a fake color that Analysts will see instead of the truth.
   - **Analyst** – reveal the true team color of a player **in their room** (a Spy
     shows their chosen fake color).
-  - **Escort** – attach to a player to protect them. A **Red** escort cannot
-    attach to the President; a **Blue** escort cannot attach to the Bomber.
+  - **Bodyguard** – protect a player by guarding them. A **Red** Bodyguard cannot
+    protect the President; a **Blue** Bodyguard cannot protect the Bomber.
   - **Disruptor** – disable every ability in their room for the rest of the
     round (reverts next round).
 - **Win conditions** (evaluated at End Game):
   - President & Bomber in **different rooms** → **Blue wins**.
-  - Same room, President escorted & Bomber not → **Blue wins**.
-  - Same room, otherwise (incl. both escorted) → **Red wins**.
+  - Same room, President guarded & Bomber not → **Blue wins**.
+  - Same room, otherwise (incl. both guarded) → **Red wins**.
 
 ## Architecture / security
 

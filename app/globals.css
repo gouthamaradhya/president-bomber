@@ -42,6 +42,16 @@ textarea {
   font-size: 16px;
 }
 
+/* Tailwind v4 no longer sets cursor:pointer on buttons by default. */
+button:not(:disabled),
+[role="button"]:not(:disabled) {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
 /* ----------------------------- Flip card ----------------------------- */
 .flip-card {
   perspective: 1400px;

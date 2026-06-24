@@ -4,6 +4,8 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "President & Bomber",
   description: "Live team game of hidden roles, bluffing, and room shuffles.",
+  authors: [{ name: "Goutham" }],
+  creator: "Goutham",
 };
 
 export const viewport: Viewport = {

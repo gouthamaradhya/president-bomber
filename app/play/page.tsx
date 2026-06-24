@@ -118,6 +118,9 @@ export default function PlayPage() {
         >
           Open Host Dashboard
         </Link>
+        <p className="mt-6 text-xs text-muted">
+          © {new Date().getFullYear()} Goutham
+        </p>
       </main>
     );
   }
@@ -243,6 +246,10 @@ export default function PlayPage() {
           </Link>
         </footer>
       )}
+
+      <p className="px-4 pb-4 pt-2 text-center text-xs text-muted">
+        © {new Date().getFullYear()} Goutham
+      </p>
     </main>
   );
 }

@@ -57,7 +57,7 @@ export function RevealPanel({ data }: { data: RevealData }) {
           }
         />
         <Line
-          label="President's escorts"
+          label="President's bodyguards"
           value={
             data.presidentEscorts.length
               ? data.presidentEscorts.join(", ")
@@ -65,7 +65,7 @@ export function RevealPanel({ data }: { data: RevealData }) {
           }
         />
         <Line
-          label="Bomber's escorts"
+          label="Bomber's bodyguards"
           value={
             data.bomberEscorts.length ? data.bomberEscorts.join(", ") : "None"
           }
@@ -99,7 +99,7 @@ export function StagedReveal({
         : "Unknown",
     },
     {
-      title: "Escorts",
+      title: "Bodyguards",
       body: (
         <div className="space-y-2 text-base">
           <p>

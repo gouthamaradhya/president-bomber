@@ -20,7 +20,7 @@ function shuffle<T>(arr: T[]): T[] {
 
 /**
  * Suggested per-team role counts derived from the total number of players.
- * Reproduces the 20-player example (per team of 10: Spy x2, Escort x3,
+ * Reproduces the 20-player example (per team of 10: Spy x2, Bodyguard x3,
  * Analyst x3, Disruptor x1) and scales for larger games.
  */
 export function defaultRoleCounts(totalPlayers: number): RoleCounts {
@@ -62,9 +62,13 @@ function buildTeamRoles(size: number, team: Team, counts: RoleCounts): Role[] {
 
 /**
  * Splits players into two ~equal teams (Blue holds the President, Red the
- * Bomber), assigns roles per the supplied counts, distributes everyone across
- * two balanced rooms, and designates one Blue leader (room 1) and one Red
- * leader (room 2), preferring non-VIP players as leaders.
+ * Bomber), assigns roles per the supplied counts, and designates one Blue
+ * leader (room 1) and one Red leader (room 2), preferring non-VIP players.
+ *
+ * Room placement is otherwise RANDOM (rooms stay balanced in size). The only
+ * guarantee is that each leader's room contains at least one Analyst of the
+ * leader's own team (if any exist). President and Bomber can land in the same
+ * room by chance, and same-team roles are not grouped together.
  */
 export function assignRolesAndRooms(
   playerIds: string[],
@@ -103,20 +107,19 @@ export function assignRolesAndRooms(
   );
 
   // Choose leaders: a Blue (room 1) and a Red (room 2), avoiding the VIPs.
+  // assignments are already in shuffled order, so [0] is effectively random.
   const pickLeader = (team: Team): Assignment | null => {
     const pool = assignments.filter((a) => a.team === team);
     if (pool.length === 0) return null;
     const nonVip = pool.filter(
       (a) => a.role !== "president" && a.role !== "bomber",
     );
-    const chosen = (nonVip.length > 0 ? nonVip : pool)[0];
-    return chosen;
+    return (nonVip.length > 0 ? nonVip : pool)[0];
   };
 
   const blueLeader = pickLeader("blue");
   const redLeader = pickLeader("red");
 
-  // Place leaders into their rooms first to guarantee composition.
   const room: Record<string, number> = {};
   if (blueLeader) {
     blueLeader.isLeader = true;
@@ -129,19 +132,43 @@ export function assignRolesAndRooms(
     room[redLeader.playerId] = 2;
   }
 
-  let r1 = blueLeader ? 1 : 0;
-  let r2 = redLeader ? 1 : 0;
+  // Guarantee at least one Analyst of the leader's team in the leader's room
+  // (so each leader can verify colours locally). Nothing else is constrained.
+  const ensureLeaderAnalyst = (team: Team, targetRoom: number) => {
+    const satisfied = assignments.some(
+      (a) =>
+        a.team === team &&
+        a.role === "analyst" &&
+        room[a.playerId] === targetRoom,
+    );
+    if (satisfied) return;
+    const candidate = assignments.find(
+      (a) =>
+        a.team === team &&
+        a.role === "analyst" &&
+        room[a.playerId] === undefined,
+    );
+    if (candidate) room[candidate.playerId] = targetRoom;
+  };
+  if (blueLeader) ensureLeaderAnalyst("blue", 1);
+  if (redLeader) ensureLeaderAnalyst("red", 2);
+
+  // Everyone else: random, but keep the two rooms balanced in size.
+  const countIn = (r: number) =>
+    Object.values(room).filter((v) => v === r).length;
+  let r1 = countIn(1);
+  let r2 = countIn(2);
   const rest = shuffle(
     assignments.filter((a) => room[a.playerId] === undefined),
   );
   for (const a of rest) {
-    if (r1 <= r2) {
-      room[a.playerId] = 1;
-      r1++;
-    } else {
-      room[a.playerId] = 2;
-      r2++;
-    }
+    let target: number;
+    if (r1 < r2) target = 1;
+    else if (r2 < r1) target = 2;
+    else target = Math.random() < 0.5 ? 1 : 2;
+    room[a.playerId] = target;
+    if (target === 1) r1++;
+    else r2++;
   }
 
   for (const a of assignments) {

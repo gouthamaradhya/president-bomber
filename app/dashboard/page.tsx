@@ -142,13 +142,37 @@ export default function DashboardPage() {
     });
   }
 
-  async function movePlayer(playerId: string, roomId: number) {
-    const r = await post("/api/admin/move", { playerId, roomId });
-    const moved = (r as unknown as { movedEscorts?: string[] } | null)
-      ?.movedEscorts;
+  async function movePlayer(playerId: string, roomId: number, override = false) {
+    setBusy(true);
+    const r = await api<{
+      error?: string;
+      needsOverride?: boolean;
+      chargeName?: string;
+      movedEscorts?: string[];
+    }>("/api/admin/move", {
+      method: "POST",
+      body: JSON.stringify({ playerId, roomId, override }),
+    });
+    setBusy(false);
+
+    if (!r.ok) {
+      if (r.data?.needsOverride) {
+        const ok = confirm(
+          `This bodyguard is protecting ${r.data.chargeName}. Moving them ` +
+            `alone breaks the protection. Move anyway?`,
+        );
+        if (ok) await movePlayer(playerId, roomId, true);
+        return;
+      }
+      alert(r.data?.error ?? "Action failed.");
+      return;
+    }
+
+    await load();
+    const moved = r.data?.movedEscorts;
     if (moved && moved.length > 0) {
       alert(
-        `Their escort also moves to Room ${roomId}: ${moved.join(", ")}.\n` +
+        `Their bodyguard also moves to Room ${roomId}: ${moved.join(", ")}.\n` +
           `Ask them to switch rooms in real life too.`,
       );
     }
@@ -300,7 +324,7 @@ export default function DashboardPage() {
             <div className="grid grid-cols-2 gap-3">
               {(["spy", "escort", "analyst", "disruptor"] as const).map((k) => (
                 <label key={k} className="text-sm">
-                  <span className="mb-1 block capitalize text-muted">{k}</span>
+                  <span className="mb-1 block text-muted">{prettyRole(k)}</span>
                   <input
                     type="number"
                     min={0}
@@ -571,7 +595,7 @@ export default function DashboardPage() {
                           )}
                           {escortsByTarget.has(p.id) && (
                             <span className="ml-1 italic text-accent">
-                              (escorted by {escortsByTarget.get(p.id)!.join(", ")})
+                              (guarded by {escortsByTarget.get(p.id)!.join(", ")})
                             </span>
                           )}
                         </span>
@@ -607,17 +631,13 @@ export default function DashboardPage() {
                       <TeamPill team={p.team} />
                       <span className="flex-1">{p.name}</span>
                       <button
-                        onClick={() =>
-                          post("/api/admin/move", { playerId: p.id, roomId: 1 })
-                        }
+                        onClick={() => movePlayer(p.id, 1)}
                         className="rounded border border-border px-2 py-1 text-xs"
                       >
                         → R1
                       </button>
                       <button
-                        onClick={() =>
-                          post("/api/admin/move", { playerId: p.id, roomId: 2 })
-                        }
+                        onClick={() => movePlayer(p.id, 2)}
                         className="rounded border border-border px-2 py-1 text-xs"
                       >
                         → R2
@@ -644,6 +664,10 @@ export default function DashboardPage() {
           Clear all players &amp; data
         </button>
       </section>
+
+      <footer className="mt-8 text-center text-xs text-muted">
+        © {new Date().getFullYear()} Goutham
+      </footer>
     </main>
   );
 }

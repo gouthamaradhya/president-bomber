@@ -22,7 +22,7 @@ export async function POST(request: Request) {
   }
   if (targetId === player.id) {
     return NextResponse.json(
-      { error: "You cannot attach to yourself." },
+      { error: "You cannot protect yourself." },
       { status: 400 },
     );
   }
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
     .maybeSingle();
   if (!secret || secret.role !== "escort") {
     return NextResponse.json(
-      { error: "Only an Escort can do this." },
+      { error: "Only a Bodyguard can do this." },
       { status: 403 },
     );
   }
@@ -77,7 +77,7 @@ export async function POST(request: Request) {
   }
   if (target.room_id !== player.room_id) {
     return NextResponse.json(
-      { error: "You can only attach to players in your own room." },
+      { error: "You can only protect players in your own room." },
       { status: 403 },
     );
   }
@@ -88,17 +88,17 @@ export async function POST(request: Request) {
     .eq("player_id", targetId)
     .maybeSingle();
 
-  // Constraint: Red escorts can't attach to the President; Blue escorts can't
-  // attach to the Bomber.
+  // Constraint: a Red Bodyguard can't protect the President; a Blue Bodyguard
+  // can't protect the Bomber.
   if (secret.team === "red" && targetSecret?.role === "president") {
     return NextResponse.json(
-      { error: "A Red escort cannot attach to the President." },
+      { error: "A Red Bodyguard cannot protect the President." },
       { status: 403 },
     );
   }
   if (secret.team === "blue" && targetSecret?.role === "bomber") {
     return NextResponse.json(
-      { error: "A Blue escort cannot attach to the Bomber." },
+      { error: "A Blue Bodyguard cannot protect the Bomber." },
       { status: 403 },
     );
   }

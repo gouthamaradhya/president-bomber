@@ -50,18 +50,18 @@ export const ROLE_LABELS: Record<Role, string> = {
   president: "President",
   bomber: "Bomber",
   spy: "Spy",
-  escort: "Escort",
+  escort: "Bodyguard",
   analyst: "Analyst",
   disruptor: "Disruptor",
 };
 
 export const ROLE_DESCRIPTIONS: Record<Role, string> = {
   none: "You have no special ability. Blend in, build trust, and help your team.",
-  president: "You are the VIP of the Blue team. Survive by staying away from the Bomber (or get an Escort while the Bomber has none).",
+  president: "You are the VIP of the Blue team. Survive by staying away from the Bomber (or get a Bodyguard while the Bomber has none).",
   bomber: "You are the VIP of the Red team. Win by ending up in the same room as the President.",
   spy: "When an Analyst checks you, you can reveal a fake team color of your choosing.",
   analyst: "Truth-seeker. Pick a player in your room and reveal their true team color.",
-  escort: "Attach yourself to a player to protect them. Red escorts cannot attach to the President; Blue escorts cannot attach to the Bomber.",
+  escort: "Protect a player by guarding them. A Red Bodyguard cannot protect the President; a Blue Bodyguard cannot protect the Bomber.",
   disruptor: "Disable every ability in your room for the rest of the round.",
 };
 

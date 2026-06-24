@@ -10,7 +10,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Not authorized." }, { status: 403 });
   }
 
-  let body: { playerId?: string; roomId?: number };
+  let body: { playerId?: string; roomId?: number; override?: boolean };
   try {
     body = await request.json();
   } catch {
@@ -18,11 +18,49 @@ export async function POST(request: Request) {
   }
   const playerId = body.playerId;
   const roomId = Number(body.roomId);
+  const override = !!body.override;
   if (!playerId || (roomId !== 1 && roomId !== 2)) {
     return NextResponse.json({ error: "Invalid move." }, { status: 400 });
   }
 
   const sb = getAdminClient();
+
+  // If this player is a Bodyguard actively protecting someone, moving them
+  // alone would abandon their charge. Block it unless the host overrides; on
+  // override the protection is broken (they can't guard across rooms).
+  const { data: ownGuard } = await sb
+    .from("escort_attachments")
+    .select("target_player_id")
+    .eq("escort_player_id", playerId)
+    .eq("active", true)
+    .maybeSingle();
+  if (ownGuard?.target_player_id) {
+    const { data: charge } = await sb
+      .from("players")
+      .select("first_name, last_name, room_id")
+      .eq("id", ownGuard.target_player_id)
+      .maybeSingle();
+    const wouldSeparate = !!charge && charge.room_id !== roomId;
+    if (wouldSeparate && !override) {
+      return NextResponse.json(
+        {
+          error: "bodyguard-separation",
+          needsOverride: true,
+          chargeName: charge
+            ? `${charge.first_name} ${charge.last_name}`
+            : "their charge",
+        },
+        { status: 409 },
+      );
+    }
+    if (wouldSeparate && override) {
+      await sb
+        .from("escort_attachments")
+        .update({ active: false, updated_at: new Date().toISOString() })
+        .eq("escort_player_id", playerId);
+    }
+  }
+
   const { error } = await sb
     .from("players")
     .update({ room_id: roomId })
@@ -31,8 +69,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Could not move player." }, { status: 500 });
   }
 
-  // An Escort sticks with whoever they're protecting: if this player is being
-  // escorted, drag their active escort(s) into the same room automatically.
+  // A Bodyguard sticks with whoever they're protecting: if this player is being
+  // guarded, drag their active bodyguard(s) into the same room automatically.
   const { data: attachments } = await sb
     .from("escort_attachments")
     .select("escort_player_id")

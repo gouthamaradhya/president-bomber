@@ -112,6 +112,10 @@ export default function RegisterPage() {
         Already registered on this device? You&apos;ll be taken straight to your
         card.
       </p>
+
+      <footer className="mt-2 text-center text-xs text-muted">
+        © {new Date().getFullYear()} Goutham
+      </footer>
     </main>
   );
 }
