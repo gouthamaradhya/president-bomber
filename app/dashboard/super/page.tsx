@@ -482,7 +482,7 @@ function SuperDashboardInner({ pw }: { pw: string }) {
               </button>
             </div>
             <p className="mb-4 text-xs text-muted">
-              President &amp; Bomber (1 each) are always assigned. These counts
+              King &amp; Assassin (1 each) are always assigned. These counts
               apply to both teams; remaining players get no special role.
             </p>
             <div className="grid grid-cols-2 gap-3">

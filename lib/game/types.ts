@@ -47,8 +47,8 @@ export interface RoleCounts {
 
 export const ROLE_LABELS: Record<Role, string> = {
   none: "No Special Role",
-  president: "President",
-  bomber: "Bomber",
+  president: "King",
+  bomber: "Assassin",
   spy: "Spy",
   escort: "Bodyguard",
   analyst: "Analyst",
@@ -57,11 +57,11 @@ export const ROLE_LABELS: Record<Role, string> = {
 
 export const ROLE_DESCRIPTIONS: Record<Role, string> = {
   none: "You have no special ability. Blend in, build trust, and help your team.",
-  president: "You are the VIP of the Blue team. Survive by staying away from the Bomber (or get a Bodyguard while the Bomber has none).",
-  bomber: "You are the VIP of the Red team. Win by ending up in the same room as the President.",
+  president: "You are the VIP of the Blue team. Survive by staying away from the Assassin (or get a Bodyguard while the Assassin has none).",
+  bomber: "You are the VIP of the Red team. Win by ending up in the same room as the King.",
   spy: "When an Analyst checks you, you can reveal a fake team color of your choosing.",
   analyst: "Truth-seeker. Pick a player in your room and reveal their true team color.",
-  escort: "Protect a player by guarding them. A Red Bodyguard cannot protect the President; a Blue Bodyguard cannot protect the Bomber.",
+  escort: "Protect a player by guarding them. A Red Bodyguard cannot protect the King; a Blue Bodyguard cannot protect the Assassin.",
   disruptor: "Disable every ability in your room for the rest of the round.",
 };
 

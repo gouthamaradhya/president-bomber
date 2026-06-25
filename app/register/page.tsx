@@ -50,7 +50,7 @@ export default function RegisterPage() {
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-6 p-6">
       <header className="text-center">
         <h1 className="text-3xl font-black tracking-tight">
-          President <span className="text-team-red">&amp;</span> Bomber
+          King <span className="text-team-red">&amp;</span> Assassin
         </h1>
         <p className="mt-2 text-sm text-muted">
           Register to join the game. A Nokia email is required.

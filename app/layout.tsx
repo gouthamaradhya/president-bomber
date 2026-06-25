@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "President & Bomber",
+  title: "King & Assassin",
   description: "Live team game of hidden roles, bluffing, and room shuffles.",
   authors: [{ name: "Goutham" }],
   creator: "Goutham",

@@ -37,17 +37,17 @@ function WinnerBanner({ winner }: { winner: Team }) {
 /** Plain-language explanation of why the winner won, from the final state. */
 function winReason(data: RevealData): string {
   if (!data.president || !data.bomber) {
-    return "A VIP was never placed, so the President survives by default.";
+    return "A VIP was never placed, so the King survives by default.";
   }
   if (!data.sameRoom) {
-    return "President and Bomber ended in different rooms — the President got away.";
+    return "King and Assassin ended in different rooms — the King got away.";
   }
   const p = data.presidentEscorts.length;
   const b = data.bomberEscorts.length;
   if (p > b) {
-    return `Same room, but the President's ${p} bodyguard(s) outnumbered the Bomber's ${b} — the President is shielded.`;
+    return `Same room, but the King's ${p} bodyguard(s) outnumbered the Assassin's ${b} — the King is shielded.`;
   }
-  return `Same room, and the Bomber's ${b} bodyguard(s) cancelled the President's ${p} — the Bomber gets through.`;
+  return `Same room, and the Assassin's ${b} bodyguard(s) cancelled the King's ${p} — the Assassin gets through.`;
 }
 
 /** Full (non-staged) reveal, used on the player screen after the game ends. */
@@ -58,7 +58,7 @@ export function RevealPanel({ data }: { data: RevealData }) {
       <p className="px-1 text-center text-sm text-muted">{winReason(data)}</p>
       <div className="grid gap-4 rounded-2xl border border-border bg-surface p-5">
         <Line
-          label="President"
+          label="King"
           value={
             data.president
               ? `${data.president.name} (Room ${data.president.room ?? "?"})`
@@ -66,7 +66,7 @@ export function RevealPanel({ data }: { data: RevealData }) {
           }
         />
         <Line
-          label="Bomber"
+          label="Assassin"
           value={
             data.bomber
               ? `${data.bomber.name} (Room ${data.bomber.room ?? "?"})`
@@ -74,7 +74,7 @@ export function RevealPanel({ data }: { data: RevealData }) {
           }
         />
         <Line
-          label="President's bodyguards"
+          label="King's bodyguards"
           value={
             data.presidentEscorts.length
               ? data.presidentEscorts.join(", ")
@@ -82,7 +82,7 @@ export function RevealPanel({ data }: { data: RevealData }) {
           }
         />
         <Line
-          label="Bomber's bodyguards"
+          label="Assassin's bodyguards"
           value={
             data.bomberEscorts.length ? data.bomberEscorts.join(", ") : "None"
           }
@@ -104,13 +104,13 @@ export function StagedReveal({
 
   const steps = [
     {
-      title: "The President was…",
+      title: "The King was…",
       body: data.president
         ? `${data.president.name}  ·  Room ${data.president.room ?? "?"}`
         : "Unknown",
     },
     {
-      title: "The Bomber was…",
+      title: "The Assassin was…",
       body: data.bomber
         ? `${data.bomber.name}  ·  Room ${data.bomber.room ?? "?"}`
         : "Unknown",
@@ -120,7 +120,7 @@ export function StagedReveal({
       body: (
         <div className="space-y-2 text-base">
           <p>
-            President:{" "}
+            King:{" "}
             <span className="font-semibold">
               {data.presidentEscorts.length
                 ? data.presidentEscorts.join(", ")
@@ -128,7 +128,7 @@ export function StagedReveal({
             </span>
           </p>
           <p>
-            Bomber:{" "}
+            Assassin:{" "}
             <span className="font-semibold">
               {data.bomberEscorts.length
                 ? data.bomberEscorts.join(", ")
@@ -136,7 +136,7 @@ export function StagedReveal({
             </span>
           </p>
           <p className="text-sm text-muted">
-            President &amp; Bomber were in{" "}
+            King &amp; Assassin were in{" "}
             {data.sameRoom ? "the SAME room" : "DIFFERENT rooms"}.
           </p>
         </div>
