@@ -92,17 +92,42 @@ is in `ADMIN_EMAILS`, you'll see an **Open Host Dashboard** button.
 
 ## Running an event
 
-1. Players open the site and register; they land in the waiting room.
-2. Host opens **/dashboard**, sets role counts (use **Auto-fill** to derive them
+1. Brief the players with the rules deck (below), or point them at the in-app
+   rules.
+2. Players open the site and register; they land in the waiting room.
+3. Host opens **/dashboard**, sets role counts (use **Auto-fill** to derive them
    from the player count) and round settings, then **Start game**.
-3. Host clicks **Start round**; the countdown begins on every player's screen.
+4. Host clicks **Start round**; the countdown begins on every player's screen.
    Players use their **Ability** tab.
-4. On **End round**, the host moves hostages between rooms, then starts the next
+5. On **End round**, the host moves hostages between rooms, then starts the next
    round.
-5. After the final round, **End game** computes and reveals the winner
-   (President → Bomber → escorts → winning team).
-6. **Reset** returns everyone to the lobby (registrations are kept) for another
+6. After the final round, **End game** computes and reveals the winner
+   (King → Assassin → bodyguards → winning team).
+7. **Reset** returns everyone to the lobby (registrations are kept) for another
    game.
+
+---
+
+## Rules for players
+
+**In the app.** A "How to play" sheet is one tap away from everywhere: the `?`
+button in the player header (lobby, mid-round and after the reveal), the
+**Read how to play** button on the waiting screen, a **Rules** button on the
+projector dashboard, and a link on the register page. It quotes the host's real
+settings — round length, ability limits, and the simplified win table when there
+is exactly one Bodyguard per team.
+
+**Slide deck.** [`docs/King-and-Assassin-Rules.pptx`](docs/King-and-Assassin-Rules.pptx)
+is a 10-slide briefing (with speaker notes) for the projector. Regenerate it
+whenever the settings change:
+
+```
+npm run make:ppt
+npm run make:ppt -- --rounds=4 --minutes=8 --reveals=2 --url=king.vercel.app
+```
+
+Flags: `--rounds`, `--minutes`, `--bodyguards` (per team), `--attaches` (per
+round), `--reveals` (per round), `--disrupts` (per game), `--url`, `--out`.
 
 ---
 

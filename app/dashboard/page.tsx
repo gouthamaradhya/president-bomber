@@ -6,6 +6,7 @@ import { api, getToken } from "@/lib/session";
 import { useRealtimeRefresh } from "@/components/realtime";
 import { RoundTimer } from "@/components/RoundTimer";
 import { StagedReveal, type RevealData } from "@/components/RevealPanel";
+import { RulesButton, RulesSheet } from "@/components/RulesPanel";
 import { prettyRole, type GameState } from "@/lib/game/types";
 
 /**
@@ -53,6 +54,7 @@ export default function ProjectorDashboardPage() {
   const [busy, setBusy] = useState(false);
   const [reveal, setReveal] = useState<RevealData | null>(null);
   const [showReveal, setShowReveal] = useState(false);
+  const [showRules, setShowRules] = useState(false);
 
   // Settings form
   const initRef = useRef(false);
@@ -227,6 +229,22 @@ export default function ProjectorDashboardPage() {
       {showReveal && reveal && (
         <StagedReveal data={reveal} onClose={() => setShowReveal(false)} />
       )}
+      {showRules && (
+        <RulesSheet
+          onClose={() => setShowRules(false)}
+          config={{
+            roundCount: game?.round_count ?? null,
+            roundMinutes: game
+              ? Math.round(game.round_duration_seconds / 60)
+              : null,
+            analystUsesPerRound: state?.settings?.analyst_uses_per_round ?? null,
+            bodyguardUsesPerRound: state?.settings?.escort_uses_per_round ?? null,
+            disruptorUsesPerGame:
+              state?.settings?.disruptor_uses_per_game ?? null,
+            bodyguardsPerTeam: state?.settings?.escort ?? null,
+          }}
+        />
+      )}
 
       <header className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
         <div>
@@ -239,6 +257,7 @@ export default function ProjectorDashboardPage() {
         </div>
         <div className="flex items-center gap-3">
           <RoundTimer game={game} />
+          <RulesButton onClick={() => setShowRules(true)} />
           <Link
             href="/dashboard/super"
             className="rounded-lg border border-border bg-surface px-3 py-2 text-sm"

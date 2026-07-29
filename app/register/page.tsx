@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, getToken, setSession } from "@/lib/session";
+import { RulesSheet, type RulesConfig } from "@/components/RulesPanel";
 
 const EMAIL_RE = /^[^@\s]+@nokia\.com$/i;
 
@@ -13,10 +14,18 @@ export default function RegisterPage() {
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showRules, setShowRules] = useState(false);
+  const [rulesConfig, setRulesConfig] = useState<RulesConfig>({});
 
   useEffect(() => {
     if (getToken()) router.replace("/play");
   }, [router]);
+
+  useEffect(() => {
+    api<RulesConfig>("/api/rules-config").then((r) => {
+      if (r.ok) setRulesConfig(r.data);
+    });
+  }, []);
 
   const emailValid = EMAIL_RE.test(email.trim());
   const canSubmit = firstName.trim() && lastName.trim() && emailValid && !busy;
@@ -48,6 +57,13 @@ export default function RegisterPage() {
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-6 p-6">
+      {showRules && (
+        <RulesSheet
+          onClose={() => setShowRules(false)}
+          config={rulesConfig}
+        />
+      )}
+
       <header className="text-center">
         <h1 className="text-3xl font-black tracking-tight">
           King <span className="text-team-red">&amp;</span> Assassin
@@ -107,6 +123,13 @@ export default function RegisterPage() {
           {busy ? "Joining…" : "Join the game"}
         </button>
       </form>
+
+      <button
+        onClick={() => setShowRules(true)}
+        className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm font-semibold"
+      >
+        New here? Read how to play
+      </button>
 
       <p className="text-center text-xs text-muted">
         Already registered on this device? You&apos;ll be taken straight to your

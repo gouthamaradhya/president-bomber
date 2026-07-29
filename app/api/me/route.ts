@@ -15,11 +15,18 @@ export async function GET(request: Request) {
     );
   }
 
-  const { data: game } = await sb
-    .from("game_state")
-    .select("*")
-    .eq("id", 1)
-    .maybeSingle();
+  const [{ data: game }, { data: limits }] = await Promise.all([
+    sb.from("game_state").select("*").eq("id", 1).maybeSingle(),
+    // Ability limits are plain game config (the host announces them anyway) and
+    // are surfaced to every player so the in-app rules quote real numbers.
+    sb
+      .from("settings")
+      .select(
+        "escort, analyst_uses_per_round, escort_uses_per_round, disruptor_uses_per_game",
+      )
+      .eq("id", 1)
+      .maybeSingle(),
+  ]);
 
   const player = await getPlayerByToken(tokenFromRequest(request));
   if (!player) {
@@ -82,13 +89,6 @@ export async function GET(request: Request) {
       full.role === "disruptor" ||
       full.role === "escort"
     ) {
-      const { data: limits } = await sb
-        .from("settings")
-        .select(
-          "analyst_uses_per_round, escort_uses_per_round, disruptor_uses_per_game",
-        )
-        .eq("id", 1)
-        .maybeSingle();
       if (full.role === "analyst") {
         const cap = limits?.analyst_uses_per_round ?? 0;
         abilityUses.analystLeft = Math.max(
@@ -154,6 +154,12 @@ export async function GET(request: Request) {
     escortTargetName,
     roomDisrupted,
     abilityUses,
+    limits: {
+      analystUsesPerRound: limits?.analyst_uses_per_round ?? null,
+      bodyguardUsesPerRound: limits?.escort_uses_per_round ?? null,
+      disruptorUsesPerGame: limits?.disruptor_uses_per_game ?? null,
+      bodyguardsPerTeam: limits?.escort ?? null,
+    },
     game,
   });
 }

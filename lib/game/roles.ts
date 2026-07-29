@@ -20,24 +20,33 @@ function shuffle<T>(arr: T[]): T[] {
 
 /**
  * Suggested per-team role counts derived from the total number of players.
- * Reproduces the 20-player example (per team of 10: Spy x2, Bodyguard x3,
- * Analyst x3, Disruptor x1) and scales for larger games.
+ * For a team of 10 this yields Bodyguard x1, Disruptor x1, Spy x2, Analyst x3,
+ * leaving 2 players with no role (plus the VIP), and scales from there.
+ *
+ * Two deliberate choices:
+ *  - Exactly ONE Bodyguard per team, which keeps the win rule simple: in a
+ *    shared room Blue only wins when the King is guarded and the Assassin is
+ *    not. More bodyguards turn the ending into an arithmetic puzzle.
+ *  - A slice of players is left role-less on purpose. They can be room leaders
+ *    (leaders prefer role-less players), and they make the crowd harder to read.
  */
 export function defaultRoleCounts(totalPlayers: number): RoleCounts {
   const team = Math.floor(totalPlayers / 2);
-  const afterVip = Math.max(0, team - 1); // president / bomber takes one slot
+  const afterVip = Math.max(0, team - 1); // king / assassin takes one slot
   if (afterVip === 0) {
     return { spy: 0, escort: 0, analyst: 0, disruptor: 0 };
   }
   const disruptor = Math.min(afterVip, Math.max(1, Math.round(team / 10)));
-  const rem = afterVip - disruptor;
-  const spy = Math.round(rem * 0.25);
-  let escort = Math.round(rem * 0.375);
-  let analyst = rem - spy - escort;
-  if (analyst < 0) {
-    analyst = 0;
-    escort = Math.max(0, rem - spy);
-  }
+  let rem = afterVip - disruptor;
+
+  const escort = rem > 0 ? 1 : 0;
+  rem -= escort;
+
+  const plain = Math.floor(rem * 0.3); // players left with no role
+  const powered = rem - plain;
+  const spy = Math.round(powered * 0.4);
+  const analyst = Math.max(0, powered - spy);
+
   return { spy, escort, analyst, disruptor };
 }
 

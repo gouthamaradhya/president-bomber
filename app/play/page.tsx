@@ -9,6 +9,7 @@ import { FlipCard } from "@/components/FlipCard";
 import { RoundTimer } from "@/components/RoundTimer";
 import { AbilityPanel } from "@/components/AbilityPanel";
 import { RevealPanel, type RevealData } from "@/components/RevealPanel";
+import { RulesButton, RulesSheet } from "@/components/RulesPanel";
 import type { GameState, Role, Team } from "@/lib/game/types";
 
 interface MeResponse {
@@ -30,6 +31,12 @@ interface MeResponse {
     disruptorLeft: number | null;
     bodyguardLeft: number | null;
   };
+  limits?: {
+    analystUsesPerRound: number | null;
+    bodyguardUsesPerRound: number | null;
+    disruptorUsesPerGame: number | null;
+    bodyguardsPerTeam: number | null;
+  };
   game: GameState | null;
 }
 
@@ -42,6 +49,7 @@ export default function PlayPage() {
   const [reveal, setReveal] = useState<RevealData | null>(null);
   const [tab, setTab] = useState<Tab>("card");
   const [loaded, setLoaded] = useState(false);
+  const [showRules, setShowRules] = useState(false);
 
   const load = useCallback(async () => {
     if (!getToken()) {
@@ -135,11 +143,28 @@ export default function PlayPage() {
   const status = game?.status ?? "lobby";
   const role: Role = secret?.role ?? "none";
 
+  const rulesConfig = {
+    roundCount: game?.round_count ?? null,
+    roundMinutes: game ? Math.round(game.round_duration_seconds / 60) : null,
+    analystUsesPerRound: me?.limits?.analystUsesPerRound ?? null,
+    bodyguardUsesPerRound: me?.limits?.bodyguardUsesPerRound ?? null,
+    disruptorUsesPerGame: me?.limits?.disruptorUsesPerGame ?? null,
+    bodyguardsPerTeam: me?.limits?.bodyguardsPerTeam ?? null,
+  };
+
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col">
+      {showRules && (
+        <RulesSheet
+          onClose={() => setShowRules(false)}
+          config={rulesConfig}
+          myRole={status === "lobby" ? null : role}
+        />
+      )}
+
       {/* Header */}
       <header className="sticky top-0 z-30 grid grid-cols-3 items-center border-b border-border bg-background/90 px-4 py-3 backdrop-blur">
-        <div className="text-left">
+        <div className="flex items-center gap-2 text-left">
           {player?.room_id ? (
             <span className="rounded-full border border-border bg-surface px-2 py-1 text-xs font-semibold">
               Room {player.room_id}
@@ -147,6 +172,7 @@ export default function PlayPage() {
           ) : (
             <span className="text-xs text-muted">No room</span>
           )}
+          <RulesButton onClick={() => setShowRules(true)} compact />
         </div>
         <RoundTimer game={game} />
         <div className="text-right text-xs text-muted">
@@ -181,6 +207,12 @@ export default function PlayPage() {
             <p className="mt-6 text-sm text-muted">
               Your card and abilities will appear here once roles are dealt.
             </p>
+            <button
+              onClick={() => setShowRules(true)}
+              className="mt-8 w-full rounded-xl border border-accent bg-accent/10 px-4 py-3 font-semibold text-accent"
+            >
+              Read how to play
+            </button>
           </div>
         )}
 
